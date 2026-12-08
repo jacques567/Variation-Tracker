@@ -14,6 +14,9 @@ import { createClient } from '@supabase/supabase-js';
 const TEST_EMAIL_SUFFIX = '@example.com';
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 20; // safety cap: 20,000 users
+// A normal run creates a handful of accounts. If far more match, something is
+// off (or a big backlog exists), so stop and let a human clear it deliberately.
+const MAX_DELETES_PER_RUN = 100;
 
 export default async function globalTeardown() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -30,6 +33,7 @@ export default async function globalTeardown() {
 
   // Collect ids first, then delete, so deleting doesn't shift the pages.
   const ids: string[] = [];
+  let reachedEnd = false;
   for (let page = 1; page <= MAX_PAGES; page++) {
     const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: PAGE_SIZE });
     if (error) {
@@ -39,7 +43,23 @@ export default async function globalTeardown() {
     for (const user of data.users) {
       if (user.email?.toLowerCase().endsWith(TEST_EMAIL_SUFFIX)) ids.push(user.id);
     }
-    if (data.users.length < PAGE_SIZE) break;
+    // Stop on an empty page, not a short one: the API may return fewer users
+    // per page than requested.
+    if (data.users.length === 0) {
+      reachedEnd = true;
+      break;
+    }
+  }
+
+  if (!reachedEnd) {
+    console.warn(`[global-teardown] Stopped listing after ${MAX_PAGES} pages; some test users may be left.`);
+  }
+
+  if (ids.length > MAX_DELETES_PER_RUN) {
+    console.warn(
+      `[global-teardown] Found ${ids.length} test users (limit ${MAX_DELETES_PER_RUN}) — skipping cleanup. Review and clear the backlog manually.`
+    );
+    return;
   }
 
   let deleted = 0;

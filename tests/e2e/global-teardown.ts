@@ -1,11 +1,23 @@
 import { createClient } from '@supabase/supabase-js';
 
 /**
- * Deletes contractors created by this E2E run so QA accounts don't pile up
- * in the contractors table. Tests create accounts with emails ending in
- * @example.com (see login-tracking-rate-limit.spec.ts, auth-flow.spec.ts) —
- * anything else is real user data and must never be touched here.
+ * Deletes the logins created by this E2E run so QA accounts don't pile up.
+ * Tests create accounts with emails ending in @example.com (see
+ * login-tracking-rate-limit.spec.ts, auth-flow.spec.ts) — anything else is
+ * real user data and must never be touched here.
+ *
+ * We delete the LOGIN (auth user), not the contractors row. The contractors
+ * row is removed automatically with it, and the database refuses to delete a
+ * profile while its login exists (migration 20261208120000) so an account can
+ * never be left able to sign in with no profile.
  */
+const TEST_EMAIL_SUFFIX = '@example.com';
+const PAGE_SIZE = 1000;
+const MAX_PAGES = 20; // safety cap: 20,000 users
+// A normal run creates a handful of accounts. If far more match, something is
+// off (or a big backlog exists), so stop and let a human clear it deliberately.
+const MAX_DELETES_PER_RUN = 100;
+
 export default async function globalTeardown() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -15,17 +27,52 @@ export default async function globalTeardown() {
     return;
   }
 
-  const supabase = createClient(url, serviceRoleKey);
+  const supabase = createClient(url, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
 
-  const { error, count } = await supabase
-    .from('contractors')
-    .delete({ count: 'exact' })
-    .like('email', '%@example.com');
+  // Collect ids first, then delete, so deleting doesn't shift the pages.
+  const ids: string[] = [];
+  let reachedEnd = false;
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: PAGE_SIZE });
+    if (error) {
+      console.warn('[global-teardown] Failed to list users:', error.message);
+      return;
+    }
+    for (const user of data.users) {
+      if (user.email?.toLowerCase().endsWith(TEST_EMAIL_SUFFIX)) ids.push(user.id);
+    }
+    // Stop on an empty page, not a short one: the API may return fewer users
+    // per page than requested.
+    if (data.users.length === 0) {
+      reachedEnd = true;
+      break;
+    }
+  }
 
-  if (error) {
-    console.warn('[global-teardown] Failed to clean up test contractors:', error.message);
+  if (!reachedEnd) {
+    console.warn(`[global-teardown] Stopped listing after ${MAX_PAGES} pages; some test users may be left.`);
+  }
+
+  if (ids.length > MAX_DELETES_PER_RUN) {
+    console.warn(
+      `[global-teardown] Found ${ids.length} test users (limit ${MAX_DELETES_PER_RUN}) — skipping cleanup. Review and clear the backlog manually.`
+    );
     return;
   }
 
-  console.log(`[global-teardown] Deleted ${count ?? 0} test contractor(s).`);
+  let deleted = 0;
+  let failed = 0;
+  for (const id of ids) {
+    const { error } = await supabase.auth.admin.deleteUser(id);
+    if (error) {
+      failed++;
+      console.warn(`[global-teardown] Failed to delete test user ${id}:`, error.message);
+    } else {
+      deleted++;
+    }
+  }
+
+  console.log(`[global-teardown] Deleted ${deleted} test user(s)${failed ? `, ${failed} failed` : ''}.`);
 }

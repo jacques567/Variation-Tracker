@@ -127,9 +127,22 @@ export async function POST(request: NextRequest) {
     // can't do anything (every write hits a foreign-key error). Sign them back
     // out and say so plainly instead of letting them into a broken dashboard.
     // Checked only after a successful sign-in, so it can't be used to probe
-    // which emails exist.
-    if (!contractor) {
-      await supabase.auth.signOut()
+    // which emails exist. Looked up by the signed-in user's id (not the typed
+    // email) so a profile whose stored email differs still counts.
+    const userId = data.user?.id
+    const { data: profile, error: profileError } = userId
+      ? await rateLimitDb.from('contractors').select('id').eq('id', userId).maybeSingle()
+      : { data: null, error: null }
+
+    if (profileError) {
+      // Can't tell whether the profile exists — don't lock anyone out on a lookup failure.
+      console.error('Profile lookup error:', { code: profileError.code, message: profileError.message })
+      await supabase.auth.signOut({ scope: 'local' })
+      return NextResponse.json({ error: 'Database error' }, { status: 500 })
+    }
+
+    if (!profile) {
+      await supabase.auth.signOut({ scope: 'local' })
       await logSecurityEvent('auth.login', 'failed', {
         errorMessage: 'login without contractor profile',
         clientIp: ip,
@@ -137,7 +150,8 @@ export async function POST(request: NextRequest) {
       })
       return NextResponse.json(
         {
-          error: "Your account setup is incomplete. Please contact support and we'll sort it out.",
+          error:
+            "Your account setup is incomplete. Please email admin@vartracker.com and we'll sort it out.",
           errorCode: 'profile_missing',
         },
         { status: 403 }
@@ -145,16 +159,14 @@ export async function POST(request: NextRequest) {
     }
 
     // Auth succeeded — record login and reset attempt counter
-    if (contractor) {
-      await rateLimitDb
-        .from('contractors')
-        .update({
-          last_login_at: new Date().toISOString(),
-          login_attempt_count: 0,
-          login_attempt_reset_at: null,
-        })
-        .eq('id', contractor.id)
-    }
+    await rateLimitDb
+      .from('contractors')
+      .update({
+        last_login_at: new Date().toISOString(),
+        login_attempt_count: 0,
+        login_attempt_reset_at: null,
+      })
+      .eq('id', profile.id)
 
     // The real session already lives in httpOnly cookies (set by createClient()'s
     // cookie adapter during signInWithPassword above). Don't also hand the raw

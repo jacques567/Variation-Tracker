@@ -17,6 +17,11 @@ const MAX_PAGES = 20; // safety cap: 20,000 users
 // A normal run creates a handful of accounts. If far more match, something is
 // off (or a big backlog exists), so stop and let a human clear it deliberately.
 const MAX_DELETES_PER_RUN = 100;
+// Only delete accounts older than this. Several runs (CI jobs, local runs)
+// share one database, so a run finishing must not delete accounts another run
+// created minutes ago and is still using. Newer accounts are cleaned by a
+// later run.
+const MIN_AGE_MS = 60 * 60 * 1000;
 
 export default async function globalTeardown() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -41,7 +46,9 @@ export default async function globalTeardown() {
       return;
     }
     for (const user of data.users) {
-      if (user.email?.toLowerCase().endsWith(TEST_EMAIL_SUFFIX)) ids.push(user.id);
+      const isTestUser = user.email?.toLowerCase().endsWith(TEST_EMAIL_SUFFIX);
+      const isOldEnough = Date.now() - new Date(user.created_at).getTime() > MIN_AGE_MS;
+      if (isTestUser && isOldEnough) ids.push(user.id);
     }
     // Stop on an empty page, not a short one: the API may return fewer users
     // per page than requested.

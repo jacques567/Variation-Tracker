@@ -123,6 +123,27 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Correct password but no contractor profile: the account can sign in but
+    // can't do anything (every write hits a foreign-key error). Sign them back
+    // out and say so plainly instead of letting them into a broken dashboard.
+    // Checked only after a successful sign-in, so it can't be used to probe
+    // which emails exist.
+    if (!contractor) {
+      await supabase.auth.signOut()
+      await logSecurityEvent('auth.login', 'failed', {
+        errorMessage: 'login without contractor profile',
+        clientIp: ip,
+        metadata: { email, code: 'profile_missing' },
+      })
+      return NextResponse.json(
+        {
+          error: "Your account setup is incomplete. Please contact support and we'll sort it out.",
+          errorCode: 'profile_missing',
+        },
+        { status: 403 }
+      )
+    }
+
     // Auth succeeded — record login and reset attempt counter
     if (contractor) {
       await rateLimitDb

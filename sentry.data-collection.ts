@@ -46,5 +46,15 @@ function scrubDeep<T>(value: T, depth = 0): T {
 export const scrubHooks = {
   beforeSend: <E>(event: E): E => scrubDeep(event),
   beforeSendTransaction: <E>(event: E): E => scrubDeep(event),
-  beforeBreadcrumb: <B>(breadcrumb: B): B => scrubDeep(breadcrumb),
+  beforeBreadcrumb: <B extends { category?: string; data?: Record<string, unknown> }>(breadcrumb: B): B | null => {
+    // Logged objects (e.g. a Resend error with the recipient's email) aren't covered
+    // by dataCollection, so console breadcrumbs are dropped entirely.
+    if (breadcrumb.category === "console") return null;
+    // Fetch/XHR breadcrumb URLs keep their path but lose the query string
+    // (Supabase filters like ?email=eq.… live there).
+    if (typeof breadcrumb.data?.url === "string") {
+      breadcrumb.data.url = breadcrumb.data.url.split("?")[0];
+    }
+    return scrubDeep(breadcrumb);
+  },
 };

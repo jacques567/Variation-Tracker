@@ -22,8 +22,9 @@ Do not proceed with edits until feature branch is created.
 2. **Make changes** — write code, commit frequently
 3. **Test locally** — run `npm run test:e2e` to verify all tests pass
 4. **Push to GitHub** — `git push origin feature-branch`
-5. **Create PR** — `gh pr create` to propose merge to main
-6. **Review & merge** — GitHub Actions verifies tests pass; Jacques merges (Claude never merges without explicit approval)
+5. **Create PR** — `gh pr create` to propose merge to main. Always target `main`; never stack a PR on another PR's branch (PR #187 merged into #186's branch after #186 had already merged, and its code never reached main).
+6. **Run both reviews** — `/code-review` and `/security-review` on the PR's latest code. Fix what they find, post a PR comment summarising both results, then add the label: `gh pr edit <N> --add-label reviewed`. Only add the label after both reviews really ran. Pushing new commits removes it automatically, so re-run both and re-add it.
+7. **Merge** — GitHub blocks the merge until all 4 required checks pass (lint/build, security audit, E2E tests, "Claude reviews signed off"). Jacques merges (Claude never merges without explicit approval).
 
 **Before pushing, always run:**
 ```bash
@@ -53,7 +54,16 @@ This project includes visual regression tests (Playwright screenshots). Importan
 - **Template:** TypeScript (custom `main.yml` — more comprehensive than baseline)
 - **Workflow file:** `.github/workflows/main.yml`
 - **Checks:** Lint + type check + build → security audit + secret scan → E2E tests (Playwright)
-- **Branch protection:** Set on `main` — PRs required, checks must pass
+- **Review sign-off:** `.github/workflows/review-signoff.yml` fails until the PR has the `reviewed` label (see Git Workflow step 6)
+- **Branch protection:** Set on `main` — PRs required; required checks: `1️⃣ Lint & Build Check`, `2️⃣ Security Audit`, `3️⃣ E2E Tests`, `4️⃣ Claude reviews signed off`. Until 2026-12-18 no checks were actually required, despite this line saying so. Dependabot PRs need the label too (the `/deps` skill gets them ready).
+
+---
+
+## Database (Supabase)
+
+- **Every new database function needs an explicit `GRANT EXECUTE` in its migration.** Since 2026-12-18, new functions are private by default (only their owner and `service_role` can run them; see `supabase/migrations/20261218120000_pen_test_follow_ups.sql`). Grant only the role that needs it: `authenticated` for signed-in users, `anon` only for public pages like `/sign/[token]`. A `SECURITY DEFINER` function must check its own permissions inside the function — the pen test found `sign_variation` exposed this way.
+- **Apply migrations by name** (Supabase MCP `apply_migration` or the SQL editor), never `supabase db push`: the live migration history doesn't match the repo's file list.
+- **Live database changes need Jacques's explicit OK**, after a dry run or an independent read-only review.
 
 ---
 

@@ -1,0 +1,47 @@
+name: Review sign-off
+
+# Blocks merging into main until both Claude reviews (/code-review and
+# /security-review) have been run on the PR's latest code. Claude adds the
+# `reviewed` label only after running both and posting their results as a PR
+# comment. Pushing new commits removes the label, so the reviews must be run
+# again on the new code. This is a process check: it trusts that the label is
+# only added after real reviews (see CLAUDE.md → Git Workflow).
+#
+# Required on main via branch protection, as "4️⃣ Claude reviews signed off".
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled]
+
+# Never switch this to pull_request_target — it hands repo write access to
+# code from forks.
+permissions:
+  contents: read
+
+jobs:
+  signoff:
+    name: "4️⃣ Claude reviews signed off"
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write # only to remove a stale `reviewed` label
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      REPO: ${{ github.repository }}
+      ACTION: ${{ github.event.action }}
+      HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'reviewed') }}
+    steps:
+      - name: New commits clear the old sign-off
+        if: env.ACTION == 'synchronize' && env.HAS_LABEL == 'true'
+        # Dependabot runs get a read-only token, so this can fail there; the
+        # next step still blocks the merge until the label is re-added.
+        run: gh pr edit "$PR_NUMBER" --repo "$REPO" --remove-label reviewed || true
+
+      - name: Require the `reviewed` label
+        run: |
+          if [ "$ACTION" = "synchronize" ] || [ "$HAS_LABEL" != "true" ]; then
+            echo "::error::Run /code-review and /security-review on this PR's latest code, post the results as a PR comment, then add the 'reviewed' label."
+            exit 1
+          fi
+          echo "Both reviews signed off for the latest code."

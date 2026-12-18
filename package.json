@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@react-pdf/renderer": "^4.9.2",
-    "@sentry/nextjs": "^11.24.0",
+    "@sentry/nextjs": "^11.27.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "@tailwindcss/typography": "^0.5.20",
@@ -37,7 +37,7 @@
     "@types/react-dom": "^19",
     "@types/react-signature-canvas": "^1.0.7",
     "eslint": "^9",
-    "eslint-config-next": "16.5.1",
+    "eslint-config-next": "16.5.2",
     "husky": "^9.1.7",
     "tailwindcss": "^4",
     "typescript": "^5"

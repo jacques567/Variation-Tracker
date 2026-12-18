@@ -32,60 +32,38 @@ export async function POST(request: NextRequest) {
     const supabase = await createClient()
     const rateLimitDb = await createServiceRoleClient()
 
-    // Check if contractor exists and if they're rate-limited (use service role to bypass RLS)
-    const { data: contractor, error: fetchError } = await rateLimitDb
-      .from('contractors')
-      .select('id, login_attempt_count, login_attempt_reset_at')
-      .eq('email', email)
-      .maybeSingle()
+    // Lockout is per email AND per IP. The old account-wide counter let anyone
+    // lock a real user out by typing 5 wrong passwords for their email, and
+    // only applied to emails that existed (so it also revealed which did).
+    // Counting this IP's recent failures for this email avoids both.
+    const lockoutSince = new Date(Date.now() - LOCKOUT_DURATION_MINUTES * 60_000)
+    // security_event_logs isn't in the generated Database types yet.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: recentFailures, error: failureCountError } = await (rateLimitDb as any)
+      .from('security_event_logs')
+      .select('logged_at')
+      .eq('event_type', 'auth.login')
+      .eq('status', 'failed')
+      .eq('client_ip', ip)
+      .eq('metadata->>email', email)
+      .gte('logged_at', lockoutSince.toISOString())
+      .order('logged_at', { ascending: true })
+      .limit(MAX_LOGIN_ATTEMPTS)
 
-    if (fetchError) {
-      console.error('Contractor fetch error:', {
-        code: fetchError.code,
-        message: fetchError.message,
-        status: (fetchError as any).status,
-      })
-      if (fetchError.code !== 'PGRST116') {
-        return NextResponse.json(
-          { error: 'Database error' },
-          { status: 500 }
-        )
-      }
-    }
-
-    // Check if account is rate-limited
-    if (contractor) {
-      const resetAt = contractor.login_attempt_reset_at
-        ? new Date(contractor.login_attempt_reset_at)
-        : null
-
-      if (
-        contractor.login_attempt_count >= MAX_LOGIN_ATTEMPTS &&
-        resetAt &&
-        resetAt > new Date()
-      ) {
-        const minutesRemaining = Math.ceil(
-          (resetAt.getTime() - new Date().getTime()) / 60000
-        )
-        return NextResponse.json(
-          {
-            error: `Account temporarily locked. Try again in ${minutesRemaining} minute${minutesRemaining !== 1 ? 's' : ''}.`,
-            locked: true,
-          },
-          { status: 429 }
-        )
-      }
-
-      // Reset counter if lockout period has expired
-      if (resetAt && resetAt <= new Date()) {
-        await rateLimitDb
-          .from('contractors')
-          .update({
-            login_attempt_count: 0,
-            login_attempt_reset_at: null,
-          })
-          .eq('id', contractor.id)
-      }
+    if (failureCountError) {
+      // Fail open: the per-IP throttle above still applies.
+      console.error('Login lockout check failed:', failureCountError.message)
+    } else if ((recentFailures?.length ?? 0) >= MAX_LOGIN_ATTEMPTS) {
+      const oldest = new Date(recentFailures[0].logged_at)
+      const unlockAt = oldest.getTime() + LOCKOUT_DURATION_MINUTES * 60_000
+      const minutesRemaining = Math.max(1, Math.ceil((unlockAt - Date.now()) / 60_000))
+      return NextResponse.json(
+        {
+          error: `Too many failed attempts. Try again in ${minutesRemaining} minute${minutesRemaining !== 1 ? 's' : ''}.`,
+          locked: true,
+        },
+        { status: 429 }
+      )
     }
 
     // Attempt authentication
@@ -94,25 +72,10 @@ export async function POST(request: NextRequest) {
       password,
     })
 
-    // If auth failed, increment attempt counter
+    // If auth failed, record it — the lockout check above counts these rows.
     if (authError) {
-      if (contractor) {
-        const newAttemptCount = contractor.login_attempt_count + 1
-        const resetAt = new Date()
-        resetAt.setMinutes(resetAt.getMinutes() + LOCKOUT_DURATION_MINUTES)
-
-        await rateLimitDb
-          .from('contractors')
-          .update({
-            login_attempt_count: newAttemptCount,
-            login_attempt_reset_at: resetAt.toISOString(),
-          })
-          .eq('id', contractor.id)
-      }
-
       await logSecurityEvent('auth.login', 'failed', {
         errorMessage: authError.message,
-        contractorId: contractor?.id ?? null,
         clientIp: ip,
         metadata: { email },
       })
@@ -158,14 +121,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Auth succeeded — record login and reset attempt counter
+    // Auth succeeded — record the login
     await rateLimitDb
       .from('contractors')
-      .update({
-        last_login_at: new Date().toISOString(),
-        login_attempt_count: 0,
-        login_attempt_reset_at: null,
-      })
+      .update({ last_login_at: new Date().toISOString() })
       .eq('id', profile.id)
 
     // The real session already lives in httpOnly cookies (set by createClient()'s

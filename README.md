@@ -56,4 +56,4 @@ npm run test:e2e             # Playwright end-to-end tests
 
 ---
 
-Built by [Jacques Parker](https://www.linkedin.com/in/jacquesparker/) · Kent, UK
+Built by Jacques Parker · Kent, UK

@@ -24,22 +24,33 @@ jobs:
     name: "4️⃣ Claude reviews signed off"
     runs-on: ubuntu-latest
     permissions:
-      pull-requests: write # only to remove a stale `reviewed` label
+      contents: read
+      pull-requests: write # read labels; remove a stale `reviewed` label
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
       REPO: ${{ github.repository }}
       ACTION: ${{ github.event.action }}
-      HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'reviewed') }}
     steps:
       - name: New commits clear the old sign-off
-        if: env.ACTION == 'synchronize' && env.HAS_LABEL == 'true'
-        # Dependabot runs get a read-only token, so this can fail there; the
-        # next step still blocks the merge until the label is re-added.
-        run: gh pr edit "$PR_NUMBER" --repo "$REPO" --remove-label reviewed || true
+        if: env.ACTION == 'synchronize'
+        # Dependabot runs get a read-only token, so removal can fail there.
+        # Say so loudly: a label left behind would let a later label event
+        # pass on code nobody reviewed.
+        run: |
+          LABELS=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json labels -q '.labels[].name')
+          if printf '%s\n' "$LABELS" | grep -qx reviewed; then
+            gh pr edit "$PR_NUMBER" --repo "$REPO" --remove-label reviewed \
+              || echo "::warning::Could not remove the stale 'reviewed' label. Remove it by hand, re-run both reviews, then re-add it."
+          fi
 
       - name: Require the `reviewed` label
         run: |
+          # Read the PR's labels now, not from the event payload, which can be
+          # out of date by the time this job runs.
+          LABELS=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json labels -q '.labels[].name')
+          HAS_LABEL=false
+          if printf '%s\n' "$LABELS" | grep -qx reviewed; then HAS_LABEL=true; fi
           if [ "$ACTION" = "synchronize" ] || [ "$HAS_LABEL" != "true" ]; then
             echo "::error::Run /code-review and /security-review on this PR's latest code, post the results as a PR comment, then add the 'reviewed' label."
             exit 1

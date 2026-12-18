@@ -11,6 +11,16 @@ import { use } from 'react'
 const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5MB
 const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/gif']
 
+// Some desktop browsers (e.g. Chrome on Windows) report an empty type for
+// .heic/.heif files, so fall back to the file extension for those two.
+function photoContentType(file: File): string {
+  if (file.type) return file.type
+  const ext = file.name.split('.').pop()?.toLowerCase()
+  if (ext === 'heic') return 'image/heic'
+  if (ext === 'heif') return 'image/heif'
+  return ''
+}
+
 export default function NewVariationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: jobId } = use(params)
   const router = useRouter()
@@ -28,7 +38,7 @@ export default function NewVariationPage({ params }: { params: Promise<{ id: str
     // Must match allowed_mime_types on the variation-photos bucket
     // (supabase/migrations/20261217120000_pen_test_fixes.sql), or the
     // upload fails later with a raw storage error.
-    if (!ALLOWED_PHOTO_TYPES.includes(file.type)) {
+    if (!ALLOWED_PHOTO_TYPES.includes(photoContentType(file))) {
       setPhotoError('That file type isn’t supported. Please use a JPG, PNG, WebP, HEIC or GIF photo.')
       setPhotoFile(null)
       setPhotoPreview(null)
@@ -85,7 +95,7 @@ export default function NewVariationPage({ params }: { params: Promise<{ id: str
       const path = `${user.id}/${jobId}/${Date.now()}.${ext}`
       const { error: uploadError } = await supabase.storage
         .from('variation-photos')
-        .upload(path, photoFile, { upsert: false })
+        .upload(path, photoFile, { upsert: false, contentType: photoContentType(photoFile) })
 
       if (uploadError) {
         console.error('Photo upload failed:', uploadError.message)

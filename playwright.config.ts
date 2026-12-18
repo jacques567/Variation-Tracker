@@ -6,8 +6,12 @@ import { existsSync, readFileSync } from 'fs';
 // only, so nothing else (e.g. the service-role key global-teardown looks for)
 // changes behaviour. CI sets it as a real env var, which wins.
 if (!process.env.HEALTH_CHECK_SECRET && existsSync('.env.local')) {
-  const match = readFileSync('.env.local', 'utf8').match(/^HEALTH_CHECK_SECRET=(.*)$/m);
-  if (match) process.env.HEALTH_CHECK_SECRET = match[1].trim().replace(/^["']|["']$/g, '');
+  // Allows an optional `export ` prefix, quotes, and a trailing ` # comment`.
+  const match = readFileSync('.env.local', 'utf8').match(
+    /^(?:export\s+)?HEALTH_CHECK_SECRET=\s*(?:"([^"]*)"|'([^']*)'|([^\s#]*))/m
+  );
+  const value = match && (match[1] ?? match[2] ?? match[3]);
+  if (value) process.env.HEALTH_CHECK_SECRET = value;
 }
 
 export default defineConfig({

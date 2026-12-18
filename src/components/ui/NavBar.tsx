@@ -16,12 +16,10 @@ export default function NavBar({ contractor, hasSubscription }: { contractor: Co
     const checkAdmin = async () => {
       if (!contractor?.email) return
       const supabase = createClient()
-      const { data } = await supabase
-        .from('admin_emails')
-        .select('email')
-        .eq('email', contractor.email)
-        .single()
-      setIsAdmin(!!data)
+      // admin_emails is unreadable from the client; is_admin() checks it
+      // server-side against the signed-in user's own email.
+      const { data } = await supabase.rpc('is_admin')
+      setIsAdmin(data === true)
     }
     checkAdmin()
   }, [contractor?.email])

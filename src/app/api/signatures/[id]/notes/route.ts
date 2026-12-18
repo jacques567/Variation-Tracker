@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { verifyCsrfToken } from '@/lib/csrf'
 import { Errors } from '@/lib/errors'
 
@@ -43,7 +43,11 @@ export async function PATCH(
       return errorResponse(Errors.forbidden())
     }
 
-    const { error } = await supabase
+    // signatures has no UPDATE policy (signed records are locked), so the
+    // session client's update matched zero rows. Admin status is confirmed
+    // above, so write with the service role.
+    const serviceClient = await createServiceRoleClient()
+    const { error } = await serviceClient
       .from('signatures')
       .update({ admin_notes: notes })
       .eq('id', id)

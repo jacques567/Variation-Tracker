@@ -6,6 +6,9 @@ import { checkRateLimit } from '@/lib/rate-limit'
 import { sendSignatureConfirmation, sendVariationSignedNotice } from '@/lib/email'
 import { logSecurityEvent } from '@/lib/security-event-logger'
 
+const MAX_SIGNATURE_DATA_LENGTH = 1_000_000
+const MAX_CLIENT_NAME_LENGTH = 255
+
 function errorResponse(err: unknown) {
   if (err instanceof Error && 'statusCode' in err && typeof err.statusCode === 'number') {
     return NextResponse.json((err as any).toJSON(), { status: err.statusCode })
@@ -53,6 +56,24 @@ export async function POST(request: NextRequest) {
     if (typeof declarationText !== 'string' || declarationText.trim().length === 0) {
       const err = Errors.missingFields(['declarationText'])
       return errorResponse(err)
+    }
+
+    // Public endpoint: bound what gets stored. The signature pad produces a PNG
+    // data URL of a few tens of KB; 1 MB leaves plenty of headroom.
+    if (
+      typeof signatureData !== 'string' ||
+      !signatureData.startsWith('data:image/png;base64,') ||
+      signatureData.length > MAX_SIGNATURE_DATA_LENGTH
+    ) {
+      return errorResponse(Errors.invalidInput('Invalid signature data'))
+    }
+
+    if (
+      typeof clientName !== 'string' ||
+      clientName.trim().length === 0 ||
+      clientName.trim().length > MAX_CLIENT_NAME_LENGTH
+    ) {
+      return errorResponse(Errors.invalidInput('Name must be between 1 and 255 characters'))
     }
 
     const { data: variation } = await supabase

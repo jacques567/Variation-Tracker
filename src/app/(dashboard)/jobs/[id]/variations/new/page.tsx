@@ -9,6 +9,7 @@ import { evaluateSubscription, isBetaMode } from '@/lib/subscription-evaluation'
 import { use } from 'react'
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5MB
+const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/gif']
 
 export default function NewVariationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: jobId } = use(params)
@@ -24,6 +25,16 @@ export default function NewVariationPage({ params }: { params: Promise<{ id: str
     if (!file) return
 
     setPhotoError(null)
+    // Must match allowed_mime_types on the variation-photos bucket
+    // (supabase/migrations/20261217120000_pen_test_fixes.sql), or the
+    // upload fails later with a raw storage error.
+    if (!ALLOWED_PHOTO_TYPES.includes(file.type)) {
+      setPhotoError('That file type isn’t supported. Please use a JPG, PNG, WebP, HEIC or GIF photo.')
+      setPhotoFile(null)
+      setPhotoPreview(null)
+      return
+    }
+
     if (file.size > MAX_FILE_SIZE) {
       const sizeMB = (file.size / (1024 * 1024)).toFixed(1)
       setPhotoError(`Photo too large (${sizeMB}MB). Max 5MB.`)
@@ -77,7 +88,8 @@ export default function NewVariationPage({ params }: { params: Promise<{ id: str
         .upload(path, photoFile, { upsert: false })
 
       if (uploadError) {
-        setError('Photo upload failed: ' + uploadError.message)
+        console.error('Photo upload failed:', uploadError.message)
+        setError('Photo upload failed. Please try again, or save the variation without a photo.')
         setLoading(false)
         return
       }

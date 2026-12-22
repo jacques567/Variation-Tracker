@@ -45,6 +45,59 @@ test.describe('Visual Regression', () => {
     await expect(page).toHaveURL(/\/login/);
   });
 
+  // Signed-in pages use one fixed account that no other test writes to, so
+  // what it shows (an empty jobs list, the trial offer) stays the same run to
+  // run. Its password lives in .env.local (E2E_VISUAL_USER_PASSWORD, see
+  // .env.example), never in the repo. The global teardown only deletes
+  // @example.com accounts, so this one persists.
+  test.describe('signed in', () => {
+    const VISUAL_USER_EMAIL = 'qa-visual@vartracker-test.internal';
+    const password = process.env.E2E_VISUAL_USER_PASSWORD;
+
+    test.skip(!password, 'Set E2E_VISUAL_USER_PASSWORD in .env.local to run signed-in visual tests');
+
+    test.beforeEach(async ({ page }) => {
+      const login = () => page.request.post('/api/auth/login', { data: { email: VISUAL_USER_EMAIL, password } });
+      let res = await login();
+      if (res.status() === 401) {
+        // First run on a fresh database: create the account, then sign in.
+        const signup = await page.request.post('/api/auth/signup', {
+          data: { email: VISUAL_USER_EMAIL, password, full_name: 'Visual QA' },
+        });
+        expect(signup.ok(), `Creating the visual-test account failed: ${await signup.text()}`).toBeTruthy();
+        res = await login();
+      }
+      expect(res.ok(), `Signing in the visual-test account failed: ${await res.text()}`).toBeTruthy();
+    });
+
+    test('jobs dashboard visual snapshot', async ({ page }) => {
+      await page.goto('/jobs');
+      await expect(page).toHaveURL(/\/jobs/);
+      // The jobs list loads after the page; wait for it and for fonts, or
+      // Firefox can screenshot half-rendered text.
+      await expect(page.getByText('No jobs yet')).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      await page.evaluate(() => document.fonts.ready);
+
+      await expect(page).toHaveScreenshot('jobs-dashboard-signed-in.png', {
+        stylePath: HIDE_DEV_BADGE,
+        maxDiffPixels: 150,
+      });
+    });
+
+    test('subscribe page visual snapshot', async ({ page }) => {
+      await page.goto('/subscribe');
+      await expect(page).toHaveURL(/\/subscribe/);
+      await page.waitForLoadState('networkidle');
+      await page.evaluate(() => document.fonts.ready);
+
+      await expect(page).toHaveScreenshot('subscribe-page-signed-in.png', {
+        stylePath: HIDE_DEV_BADGE,
+        maxDiffPixels: 150,
+      });
+    });
+  });
+
   test('admin page visual snapshot', async ({ page }) => {
     await page.goto('/admin');
     await page.waitForLoadState('networkidle');

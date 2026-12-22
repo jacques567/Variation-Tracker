@@ -26,11 +26,15 @@ jobs:
     permissions:
       contents: read
       pull-requests: write # read labels; remove a stale `reviewed` label
+      issues: read # when the `reviewed` label was added
+      actions: read # when this run's push happened
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
       REPO: ${{ github.repository }}
       ACTION: ${{ github.event.action }}
+      RUN_ID: ${{ github.run_id }}
+      RUN_ATTEMPT: ${{ github.run_attempt }}
     steps:
       - name: New commits clear the old sign-off
         # First attempt only: re-running an old push's run must not strip a
@@ -54,6 +58,15 @@ jobs:
           LABELS=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json labels -q '.labels[].name')
           HAS_LABEL=false
           if printf '%s\n' "$LABELS" | grep -qx reviewed; then HAS_LABEL=true; fi
+          # A re-run of a push's run skipped the removal step, so make sure the
+          # label was added after that push (the run's creation time), not left
+          # over from before it.
+          if [ "$HAS_LABEL" = "true" ] && [ "$ACTION" = "synchronize" ] && [ "$RUN_ATTEMPT" != "1" ]; then
+            PUSHED_AT=$(gh api "repos/$REPO/actions/runs/$RUN_ID" -q .created_at)
+            LABELED_AT=$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/events" \
+              -q '[.[] | select(.event == "labeled" and .label.name == "reviewed")] | last | .created_at // empty' | tail -n 1)
+            if [ -z "$LABELED_AT" ] || [[ "$LABELED_AT" < "$PUSHED_AT" ]]; then HAS_LABEL=false; fi
+          fi
           if [ "${REMOVAL_FAILED:-false}" = "true" ] || [ "$HAS_LABEL" != "true" ]; then
             echo "::error::Run /code-review and /security-review on this PR's latest code, post the results as a PR comment, then add the 'reviewed' label."
             exit 1

@@ -77,19 +77,19 @@ export async function POST(request: NextRequest) {
     // says this once the password matches, so it can't be used to probe emails.
     // Send a fresh link, since the old one may have expired.
     if (authError?.code === 'email_not_confirmed') {
-      let sent = false
+      let message =
+        "Confirm your email before signing in. We couldn't send you a new link just now, so please try again in a few minutes."
       try {
-        sent = (await sendConfirmationLink(request, { email, password })) === 'sent'
+        const result = await sendConfirmationLink(request, { email, password })
+        message =
+          result === 'sent'
+            ? "Confirm your email before signing in. We've just sent you a new link."
+            : 'Confirm your email before signing in. Use the link in the last email we sent you, or try again in an hour for a new one.'
       } catch (error) {
         console.error('Resending confirmation failed:', error instanceof Error ? error.message : 'Unknown error')
       }
       return NextResponse.json(
-        {
-          error: sent
-            ? "Confirm your email before signing in. We've just sent you a new link."
-            : 'Confirm your email before signing in. Use the link in the last email we sent you, or try again in an hour for a new one.',
-          errorCode: 'email_not_confirmed',
-        },
+        { error: message, errorCode: 'email_not_confirmed' },
         { status: 403 }
       )
     }

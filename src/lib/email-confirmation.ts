@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server'
 import { appUrl } from '@/lib/app-url'
 import { sendEmailConfirmation } from '@/lib/email'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { isBetaMode } from '@/lib/subscription-evaluation'
 import { createServiceRoleClient } from '@/lib/supabase/server'
 
 export type ConfirmationResult =
@@ -73,6 +74,11 @@ export async function sendConfirmationLink(
 function linkOrigin(request: NextRequest): string {
   if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_URL) {
     return `https://${process.env.VERCEL_URL}`
+  }
+  // The beta site's NEXT_PUBLIC_APP_URL is the live site. Confirming there would
+  // sign testers in to the wrong site, with a 7-day trial instead of a year.
+  if (isBetaMode() && process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
   }
   return process.env.VERCEL_ENV ? appUrl : request.nextUrl.origin
 }

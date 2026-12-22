@@ -18,7 +18,7 @@ function parseSignupError(apiError: string | undefined, status: number): string 
   }
 
   if (status === 429) {
-    return 'Too many sign up attempts. Please wait a moment before trying again.'
+    return 'Too many sign up attempts. Check your email for a link from us, or try again in an hour.'
   }
 
   // Strip Supabase "field: " prefix (e.g. "password: Password must contain...")
@@ -35,7 +35,7 @@ function parseSignupError(apiError: string | undefined, status: number): string 
     return 'Sign up is currently unavailable. Please try again later.'
   }
   if (cleaned.toLowerCase().includes('rate limit') || cleaned.toLowerCase().includes('too many signup')) {
-    return 'Too many sign up attempts. Please wait a moment before trying again.'
+    return 'Too many sign up attempts. Check your email for a link from us, or try again in an hour.'
   }
 
   return cleaned || 'Sign up failed. Please try again.'

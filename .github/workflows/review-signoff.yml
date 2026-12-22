@@ -42,7 +42,8 @@ jobs:
     steps:
       - name: Require a sign-off for this exact commit
         run: |
-          MARKER='Reviewed-SHA:[[:space:]]*[0-9a-fA-F]{40}'
+          # Must start the line, so a quoted ("> ...") sign-off never counts.
+          MARKER='^Reviewed-SHA:[[:space:]]*[0-9a-fA-F]{40}'
           FOUND=""
 
           # The description only counts on the owner's own PRs (others can

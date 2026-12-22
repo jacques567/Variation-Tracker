@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Spinner } from '@/components/ui/Spinner'
 import { OAuthButtons } from '@/components/auth/OAuthButtons'
@@ -11,9 +10,6 @@ function parseSignupError(apiError: string | undefined, status: number): string 
   if (!apiError) return 'Sign up failed. Please try again.'
 
   if (status === 500) {
-    if (apiError.includes('contractor record')) {
-      return 'Your account was created but profile setup failed. Please contact support.'
-    }
     return 'Something went wrong on our end. Please try again.'
   }
 
@@ -22,7 +18,7 @@ function parseSignupError(apiError: string | undefined, status: number): string 
   }
 
   if (status === 429) {
-    return 'Too many sign up attempts. Please wait a moment before trying again.'
+    return 'Too many sign up attempts. Check your email for a link from us, or try again in an hour.'
   }
 
   // Strip Supabase "field: " prefix (e.g. "password: Password must contain...")
@@ -39,7 +35,7 @@ function parseSignupError(apiError: string | undefined, status: number): string 
     return 'Sign up is currently unavailable. Please try again later.'
   }
   if (cleaned.toLowerCase().includes('rate limit') || cleaned.toLowerCase().includes('too many signup')) {
-    return 'Too many sign up attempts. Please wait a moment before trying again.'
+    return 'Too many sign up attempts. Check your email for a link from us, or try again in an hour.'
   }
 
   return cleaned || 'Sign up failed. Please try again.'
@@ -53,10 +49,9 @@ const PASSWORD_REQUIREMENTS = [
 ]
 
 export default function RegisterPage() {
-  const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-  const [emailSent, setEmailSent] = useState(false)
+  const [sentTo, setSentTo] = useState<string | null>(null)
   const [passwordValue, setPasswordValue] = useState('')
   const [passwordTouched, setPasswordTouched] = useState(false)
 
@@ -86,13 +81,8 @@ export default function RegisterPage() {
         return
       }
 
-      const { session } = await res.json()
-
-      if (session) {
-        router.push('/jobs')
-      } else {
-        setEmailSent(true)
-      }
+      setSentTo(email)
+      setLoading(false)
     } catch (err) {
       console.error('Signup error:', err)
       setError('A network error occurred. Please check your connection and try again.')
@@ -100,19 +90,40 @@ export default function RegisterPage() {
     }
   }
 
-  if (emailSent) {
+  if (sentTo) {
     return (
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8 text-center">
+      <div role="status" className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8 text-center">
         <h2 className="text-xl font-semibold text-gray-900 mb-2">Check your email</h2>
-        <p className="text-sm text-gray-500 mt-2">
-          We sent a confirmation link to your email address. Click it to activate your account.
+        <p className="text-sm text-gray-600">We sent a link to</p>
+        <p className="text-sm font-medium text-gray-900 [overflow-wrap:anywhere] my-1">
+          {/* A long address wraps before the @, not mid-word. */}
+          {sentTo.slice(0, sentTo.lastIndexOf('@'))}
+          <wbr />
+          {sentTo.slice(sentTo.lastIndexOf('@'))}
         </p>
-        <p className="text-sm text-gray-400 mt-4">
-          Already confirmed?{' '}
-          <Link href="/login" className="text-blue-600 font-medium hover:underline">
-            Sign in
+        <p className="text-sm text-gray-600">Tap it to confirm your email and start your free trial.</p>
+        <p className="text-sm text-gray-600 mt-6">
+          Nothing there? Check your spam folder, or make sure the address above is right.
+        </p>
+        <div className="mt-2 flex flex-col items-center">
+          <button
+            type="button"
+            onClick={() => {
+              setSentTo(null)
+              setPasswordValue('')
+              setPasswordTouched(false)
+            }}
+            className="min-h-11 px-3 text-sm text-blue-600 font-medium hover:underline"
+          >
+            Sign up again
+          </button>
+          <Link
+            href="/login"
+            className="flex min-h-11 items-center px-3 text-sm text-blue-600 font-medium hover:underline"
+          >
+            Already confirmed? Sign in
           </Link>
-        </p>
+        </div>
       </div>
     )
   }

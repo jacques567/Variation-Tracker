@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { extractClientIp } from '@/lib/csrf'
+import { sendConfirmationLink } from '@/lib/email-confirmation'
 import { Errors } from '@/lib/errors'
 import { logSecurityEvent } from '@/lib/security-event-logger'
 
@@ -71,6 +72,27 @@ export async function POST(request: NextRequest) {
       email,
       password,
     })
+
+    // Right password, but they never clicked the link we emailed. Supabase only
+    // says this once the password matches, so it can't be used to probe emails.
+    // Send a fresh link, since the old one may have expired.
+    if (authError?.code === 'email_not_confirmed') {
+      let message =
+        "Confirm your email before signing in. We couldn't send you a new link just now, so please try again in a few minutes."
+      try {
+        const result = await sendConfirmationLink(request, { email, password })
+        message =
+          result === 'sent'
+            ? "Confirm your email before signing in. We've just sent you a new link."
+            : 'Confirm your email before signing in. Use the link in the last email we sent you, or try again in an hour for a new one.'
+      } catch (error) {
+        console.error('Resending confirmation failed:', error instanceof Error ? error.message : 'Unknown error')
+      }
+      return NextResponse.json(
+        { error: message, errorCode: 'email_not_confirmed' },
+        { status: 403 }
+      )
+    }
 
     // If auth failed, record it — the lockout check above counts these rows.
     if (authError) {

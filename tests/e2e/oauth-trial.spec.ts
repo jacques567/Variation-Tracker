@@ -1,9 +1,9 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
-import { createClient } from '@supabase/supabase-js';
+import { adminClient, canSeedUsers, noSeedReason, openEmailLink } from './helpers/test-user';
 
 /**
- * Google signups never go through /api/auth/signup, so their free trial is
- * started in /api/auth/callback. Without that they land on the paywall.
+ * Free trials start in /api/auth/callback, on the first sign-in. Without that,
+ * Google signups land on the paywall.
  *
  * Real Google sign-in can't be automated, so this uses an emailed-link token,
  * which goes through the same callback and the same startTrialIfNew() call. The
@@ -11,11 +11,8 @@ import { createClient } from '@supabase/supabase-js';
  * status, created by the handle_new_user trigger.
  */
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-test.describe('Free trial for signups that skip /api/auth/signup', () => {
-  test.skip(!url || !serviceRoleKey, 'Missing Supabase service role credentials.');
+test.describe('Free trial starts on first sign-in', () => {
+  test.skip(!canSeedUsers, noSeedReason);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let supabase: any;
@@ -23,9 +20,7 @@ test.describe('Free trial for signups that skip /api/auth/signup', () => {
   let email: string;
 
   test.beforeEach(async () => {
-    supabase = createClient(url!, serviceRoleKey!, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
+    supabase = adminClient();
     email = `oauth-trial-qa-${crypto.randomUUID()}@example.com`;
     const { data, error } = await supabase.auth.admin.createUser({ email, email_confirm: true });
     if (error) throw new Error(`Failed to seed user: ${error.message}`);
@@ -38,14 +33,7 @@ test.describe('Free trial for signups that skip /api/auth/signup', () => {
   });
 
   async function signInThroughCallback(request: APIRequestContext) {
-    const { data, error } = await supabase.auth.admin.generateLink({ type: 'magiclink', email });
-    if (error) throw new Error(`Failed to create sign-in token: ${error.message}`);
-    const response = await request.get('/api/auth/callback', {
-      params: { type: 'magiclink', token_hash: data.properties.hashed_token },
-      maxRedirects: 0,
-    });
-    expect(response.status()).toBe(307);
-    expect(new URL(response.headers()['location']).pathname).toBe('/jobs');
+    expect(await openEmailLink(request, 'magiclink', email)).toBe('/jobs');
   }
 
   async function readSubscription() {

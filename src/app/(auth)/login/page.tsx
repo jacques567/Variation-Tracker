@@ -62,7 +62,7 @@ function LoginForm() {
 
       {callbackError === 'auth_callback_failed' && (
         <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2 mb-4">
-          The confirmation link is invalid or has expired. Please try again.
+          That link has expired or was already used. Try signing in below. If your email still needs confirming, we&apos;ll send a new link.
         </p>
       )}
 

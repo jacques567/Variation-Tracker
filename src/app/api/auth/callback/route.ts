@@ -18,10 +18,10 @@ export async function GET(request: NextRequest) {
   if (code) {
     const { data, error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) {
+      await startTrialIfNew(data.user.id)
       if (type === 'recovery') {
         return NextResponse.redirect(new URL('/reset-password', origin))
       }
-      await startTrialIfNew(data.user.id)
       return NextResponse.redirect(redirectTo)
     }
     console.error('Auth callback: code exchange failed')
@@ -38,10 +38,12 @@ export async function GET(request: NextRequest) {
       token_hash: tokenHash,
     })
     if (!error) {
+      // Before the recovery redirect: a reset link also confirms the address, so
+      // it can be someone's first sign-in.
+      if (data.user) await startTrialIfNew(data.user.id)
       if (type === 'recovery') {
         return NextResponse.redirect(new URL('/reset-password', origin))
       }
-      if (data.user) await startTrialIfNew(data.user.id)
       return NextResponse.redirect(redirectTo)
     }
     console.error('Auth callback: token_hash verification failed')

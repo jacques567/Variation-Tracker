@@ -327,3 +327,57 @@ export async function sendVariationExpiredNotice(params: VariationExpiryParams) 
     console.error('Failed to send variation expired notice email:', error)
   }
 }
+
+/**
+ * Sends the link that confirms a new account's email address.
+ *
+ * Unlike the notifications above, this throws on failure: without the email the
+ * account can't be used, so the person needs to be told to try again.
+ */
+export async function sendEmailConfirmation({ email, link }: { email: string; link: string }) {
+  const resend = getResendClient()
+  const safeLink = escapeHtml(link)
+
+  const { error } = await resend.emails.send({
+    from: FROM_ADDRESS,
+    to: email,
+    subject: 'Confirm your email for VarTracker',
+    html: `
+      <!DOCTYPE html>
+      <html>
+        <head><meta charset="utf-8"></head>
+        <body style="font-family: sans-serif; color: #111; max-width: 560px; margin: 0 auto; padding: 32px 16px;">
+          <h1 style="font-size: 20px; margin: 0 0 24px;">Confirm your email</h1>
+          <p style="font-size: 15px;">
+            Tap the button to confirm this is your email address and open VarTracker.
+            Your free trial starts when you confirm.
+          </p>
+          <p style="margin: 28px 0;">
+            <a href="${safeLink}" style="display: inline-block; background: #0057B8; color: #fff; text-decoration: none; font-size: 16px; font-weight: 600; padding: 14px 24px; border-radius: 8px;">Confirm my email</a>
+          </p>
+          <p style="font-size: 13px; color: #666;">
+            Button not working? Copy this link into your browser:<br>
+            <a href="${safeLink}" style="color: #0057B8; word-break: break-all;">${safeLink}</a>
+          </p>
+          <p style="font-size: 13px; color: #666;">
+            If the link has expired, sign in with your email and password and we'll send a new one.
+          </p>
+          <p style="font-size: 13px; color: #666;">
+            Didn't sign up for VarTracker just now? Don't tap the link. You can ignore this email.
+          </p>
+          <p style="font-size: 13px; color: #aaa; margin-top: 32px;">VarTracker · vartracker.com</p>
+        </body>
+      </html>
+    `,
+    text: `Confirm your email for VarTracker
+
+Open this link to confirm your email address:
+${link}
+
+If the link has expired, sign in with your email and password and we'll send a new one.
+
+Didn't sign up for VarTracker just now? Don't open the link. You can ignore this email.`,
+  })
+
+  if (error) throw new Error(`Failed to send confirmation email: ${error.message}`)
+}

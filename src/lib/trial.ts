@@ -9,7 +9,7 @@ import { logSecurityEvent } from '@/lib/security-event-logger'
  * bypass path in evaluateSubscription()/has_active_subscription() — this keeps
  * a single source of truth (real contractor data) for both the app and RLS.
  */
-export function newTrialEndsAt(): string {
+function newTrialEndsAt(): string {
   const trialDays = isBetaMode() ? 365 : 7
   const endsAt = new Date()
   endsAt.setDate(endsAt.getDate() + trialDays)
@@ -19,9 +19,9 @@ export function newTrialEndsAt(): string {
 /**
  * Starts the free trial for a contractor who has never had one.
  *
- * Email signups get their trial in /api/auth/signup. Google signups never touch
- * that route: the handle_new_user trigger creates their profile with no
- * subscription status, so without this they'd hit the paywall straight away.
+ * Called from /api/auth/callback, which every new account passes through: email
+ * signups when they click the confirmation link, Google signups on return. Until
+ * then the profile (created by the handle_new_user trigger) has no status.
  *
  * Safe to call on every sign-in. The filters only match a profile that has never
  * had a trial or subscription: expired trials become 'none' (expire_trials()) and

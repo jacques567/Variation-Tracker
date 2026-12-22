@@ -1,18 +1,23 @@
 name: Review sign-off
 
-# Blocks merging into main until both Claude reviews (/code-review and
-# /security-review) have been run on the PR's latest code. Claude adds the
-# `reviewed` label only after running both and posting their results as a PR
-# comment. Pushing new commits removes the label, so the reviews must be run
-# again on the new code. This is a process check: it trusts that the label is
-# only added after real reviews (see CLAUDE.md → Git Workflow).
+# Passes only when the PR's current commit has been signed off: a line
+#   Reviewed-SHA: <full 40-character commit id>
+# naming this exact commit, written by the repo owner, in either
+#   - the PR description (for the owner's own PRs), or
+#   - a PR comment (any PR, e.g. Dependabot's; then re-run this check).
+# Claude adds that line only after running /code-review and /security-review on
+# that commit (see CLAUDE.md → Git Workflow). Any new push changes the commit id,
+# so an old sign-off can never count. Nothing is stored or removed, so re-running
+# any run always gives the right answer for its commit.
 #
 # Required on main via branch protection, as "4️⃣ Claude reviews signed off".
+# Never edit this file to make a PR pass.
 
 on:
   pull_request:
     branches: [main]
-    types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled]
+    # `edited` re-checks when the PR description changes.
+    types: [opened, reopened, synchronize, ready_for_review, edited]
 
 # Never switch this to pull_request_target — it hands repo write access to
 # code from forks.
@@ -25,50 +30,36 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: write # read labels; remove a stale `reviewed` label
-      issues: read # when the `reviewed` label was added
-      actions: read # when this run's push happened
+      pull-requests: read # PR description
+      issues: read # PR comments
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      PR_NUMBER: ${{ github.event.pull_request.number }}
       REPO: ${{ github.repository }}
-      ACTION: ${{ github.event.action }}
+      OWNER: ${{ github.repository_owner }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_AUTHOR: ${{ github.event.pull_request.user.login }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
-      - name: New commits clear the old sign-off
-        # First attempt only: re-running an old push's run must not strip a
-        # label that was re-added after the reviews ran on that code.
-        if: env.ACTION == 'synchronize' && github.run_attempt == 1
+      - name: Require a sign-off for this exact commit
         run: |
-          LABELS=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json labels -q '.labels[].name')
-          if printf '%s\n' "$LABELS" | grep -qx reviewed; then
-            # Dependabot runs get a read-only token, so removal can fail there.
-            # Fail the check rather than let the stale label count.
-            if ! gh pr edit "$PR_NUMBER" --repo "$REPO" --remove-label reviewed; then
-              echo "::error::Could not remove the stale 'reviewed' label. Remove it by hand, re-run both reviews, then re-add it."
-              echo "REMOVAL_FAILED=true" >> "$GITHUB_ENV"
-            fi
+          MARKER='Reviewed-SHA:[[:space:]]*[0-9a-fA-F]{40}'
+          FOUND=""
+
+          # The description only counts on the owner's own PRs (others can
+          # write their own description).
+          if [ "$PR_AUTHOR" = "$OWNER" ]; then
+            BODY=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json body -q .body)
+            FOUND=$(printf '%s\n' "$BODY" | grep -oE "$MARKER" || true)
           fi
 
-      - name: Require the `reviewed` label
-        run: |
-          # Decided only by the PR's labels right now, so re-running any old
-          # run reports the current state instead of leaving a stale red ✗.
-          LABELS=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json labels -q '.labels[].name')
-          HAS_LABEL=false
-          if printf '%s\n' "$LABELS" | grep -qx reviewed; then HAS_LABEL=true; fi
-          # The label only counts if it was added after the latest commit was
-          # pushed (the first PR run for that commit), so a label left over
-          # from before a push never passes, whichever event this run is for.
-          if [ "$HAS_LABEL" = "true" ]; then
-            PUSHED_AT=$(gh api --paginate "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&event=pull_request" \
-              -q '.workflow_runs[].created_at' | sort | head -n 1)
-            LABELED_AT=$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/events" \
-              -q '[.[] | select(.event == "labeled" and .label.name == "reviewed")] | last | .created_at // empty' | tail -n 1)
-            if [ -z "$PUSHED_AT" ] || [ -z "$LABELED_AT" ] || [[ "$LABELED_AT" < "$PUSHED_AT" ]]; then HAS_LABEL=false; fi
+          # Comments only count when the owner wrote them.
+          COMMENTS=$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/comments" \
+            -q ".[] | select(.user.login == \"$OWNER\") | .body")
+          FOUND=$(printf '%s\n%s\n' "$FOUND" "$(printf '%s\n' "$COMMENTS" | grep -oE "$MARKER" || true)")
+
+          if printf '%s\n' "$FOUND" | grep -qi "$HEAD_SHA"; then
+            echo "Both reviews signed off for commit $HEAD_SHA."
+            exit 0
           fi
-          if [ "${REMOVAL_FAILED:-false}" = "true" ] || [ "$HAS_LABEL" != "true" ]; then
-            echo "::error::Run /code-review and /security-review on this PR's latest code, post the results as a PR comment, then add the 'reviewed' label."
-            exit 1
-          fi
-          echo "Both reviews signed off for the latest code."
+          echo "::error::No sign-off for commit $HEAD_SHA. Run /code-review and /security-review on it, then add 'Reviewed-SHA: $HEAD_SHA' to the PR description (or a comment, then re-run this check)."
+          exit 1

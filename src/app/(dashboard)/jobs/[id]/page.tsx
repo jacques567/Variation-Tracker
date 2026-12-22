@@ -31,7 +31,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     .single()
 
   const variations = job.variations ?? []
-  const signedTotal = variations.filter((v: { status: string }) => v.status === 'signed').reduce((s: number, v: { cost: number }) => s + v.cost, 0)
+  const signedTotal = variations.filter((v: { status: string; signature: Signature | null }) => v.status === 'signed' && v.signature).reduce((s: number, v: { cost: number }) => s + v.cost, 0)
   const pendingTotal = variations.filter((v: { status: string }) => v.status === 'pending').reduce((s: number, v: { cost: number }) => s + v.cost, 0)
   const grandTotal = job.original_value + signedTotal
 

@@ -55,6 +55,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Database rules (throwaway local database)
+        run: npm run test:db
+
   security:
     needs: lint
     runs-on: ubuntu-latest

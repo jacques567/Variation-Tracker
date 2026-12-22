@@ -46,7 +46,7 @@ export default function JobsPage() {
       // Fetch all jobs
       const { data: allJobs } = await supabase
         .from('jobs')
-        .select('*, variations(id, cost, status)')
+        .select('*, variations(id, cost, status, signature:signatures(id))')
         .eq('contractor_id', user.id)
         .order('created_at', { ascending: false })
 

@@ -10,13 +10,13 @@ interface JobCardProps {
     address: string
     original_value: number
     status: string
-    variations: { id: string; cost: number; status: string }[]
+    variations: { id: string; cost: number; status: string; signature: { id: string } | null }[]
   }
 }
 
 export default function JobCard({ job }: JobCardProps) {
   const signedTotal = job.variations
-    .filter((v) => v.status === 'signed')
+    .filter((v) => v.status === 'signed' && v.signature)
     .reduce((sum, v) => sum + v.cost, 0)
 
   const grandTotal = job.original_value + signedTotal

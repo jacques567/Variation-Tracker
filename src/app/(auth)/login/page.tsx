@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Spinner } from '@/components/ui/Spinner'
 import { OAuthButtons } from '@/components/auth/OAuthButtons'
+import { safeNextPath } from '@/lib/safe-next-path'
 
 function LoginForm() {
   const router = useRouter()
@@ -43,13 +44,7 @@ function LoginForm() {
       const isAdmin = adminRes.ok
 
       // Honour the ?next= param set by middleware, fall back to /jobs or /admin
-      const next = searchParams.get('next')
-      const redirectTo =
-        next && next.startsWith('/') && !next.startsWith('//')
-          ? next
-          : isAdmin
-            ? '/admin'
-            : '/jobs'
+      const redirectTo = safeNextPath(searchParams.get('next')) ?? (isAdmin ? '/admin' : '/jobs')
 
       router.push(redirectTo)
     } catch (err) {

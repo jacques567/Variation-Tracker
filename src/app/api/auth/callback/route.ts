@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { safeNextPath } from '@/lib/safe-next-path'
 import { startTrialIfNew } from '@/lib/trial'
 
 export async function GET(request: NextRequest) {
@@ -7,13 +8,9 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get('code')
   const tokenHash = searchParams.get('token_hash')
   const type = searchParams.get('type')
-  const next = searchParams.get('next') ?? '/jobs'
 
   // Sanitise the redirect destination to prevent open redirects
-  const redirectTo = new URL(
-    next.startsWith('/') && !next.startsWith('//') ? next : '/jobs',
-    origin
-  )
+  const redirectTo = new URL(safeNextPath(searchParams.get('next')) ?? '/jobs', origin)
 
   const supabase = await createClient()
 

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { safeNextPath } from '@/lib/safe-next-path'
 import { createClient } from '@/lib/supabase/client'
 
 const GoogleIcon = (
@@ -33,8 +34,9 @@ export function OAuthButtons({ next }: { next?: string | null }) {
     setLoading(true)
 
     const redirectUrl = new URL('/api/auth/callback', window.location.origin)
-    if (next && next.startsWith('/') && !next.startsWith('//')) {
-      redirectUrl.searchParams.set('next', next)
+    const nextPath = safeNextPath(next)
+    if (nextPath) {
+      redirectUrl.searchParams.set('next', nextPath)
     }
 
     const supabase = createClient()

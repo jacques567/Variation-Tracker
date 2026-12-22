@@ -83,4 +83,17 @@ test.describe('Free trial for signups that skip /api/auth/signup', () => {
     expect(after.subscription_status).toBe('none');
     expect(new Date(after.trial_ends_at).toISOString()).toBe(ended);
   });
+
+  test('a signed-in user is never redirected off the site by ?next=', async ({ request }) => {
+    await signInThroughCallback(request);
+
+    const response = await request.get('/login', {
+      params: { next: '/\\evil.com' },
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBe(307);
+    const location = new URL(response.headers()['location'], 'http://localhost:3000');
+    expect(location.hostname).toBe('localhost');
+    expect(location.pathname).toBe('/jobs');
+  });
 });

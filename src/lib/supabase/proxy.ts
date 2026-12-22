@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import type { Database } from '@/types/database'
 import { evaluateSubscription, isBetaMode } from '@/lib/subscription-guard'
+import { safeNextPath } from '@/lib/safe-next-path'
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
@@ -57,9 +58,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (user && isAuthRoute) {
-    const next = request.nextUrl.searchParams.get('next')
-    const redirectTo =
-      next && next.startsWith('/') && !next.startsWith('//') ? next : '/jobs'
+    const redirectTo = safeNextPath(request.nextUrl.searchParams.get('next')) ?? '/jobs'
     return NextResponse.redirect(new URL(redirectTo, request.url))
   }
 

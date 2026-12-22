@@ -9,7 +9,8 @@
 
 // BETA_MODE — set via env var, true only on the separate beta deployment
 // (beta-vartracker.vercel.app). The production domain (vartracker.com) never
-// sets this and serves a coming-soon landing page instead of the app.
+// sets this; whether it serves the app or a coming-soon page is decided by
+// isAppOpen() in launch.ts.
 //
 // On the beta deployment, this intentionally DOES bypass the paywall — beta
 // testers get free reign with no subscription required (see the dashboard

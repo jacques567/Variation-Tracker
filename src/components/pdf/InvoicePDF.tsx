@@ -18,10 +18,10 @@ function fmtDate(d: string) {
 export function InvoicePDF({ job }: { job: any }) {
   const contractor = job.contractor
   const variations = job.variations ?? []
-  const signedVariations = variations.filter((v: any) => v.status === 'signed')
+  // Status alone is not proof: only charge for a variation that has a signature.
+  const signedVariations = variations.filter((v: any) => v.status === 'signed' && v.signature)
   const variationsTotal = signedVariations.reduce((s: number, v: any) => s + v.cost, 0)
   const grandTotal = job.original_value + variationsTotal
-  const signedWithRecord = signedVariations.filter((v: any) => v.signature)
 
   return (
     <Document>
@@ -81,9 +81,7 @@ export function InvoicePDF({ job }: { job: any }) {
               <View style={styles.colDescription}>
                 <Text style={{ fontSize: 10 }}>{v.description}</Text>
                 <Text style={{ fontSize: 8, color: costColor, marginTop: 2 }}>
-                  {v.signature
-                    ? `Signed by ${v.signature.client_name} — ${fmtDateTime(v.signature.signed_at)}`
-                    : 'Signed by client'}
+                  {`Signed by ${v.signature.client_name} — ${fmtDateTime(v.signature.signed_at)}`}
                 </Text>
                 <Text style={{ fontSize: 8, color: colors.gray400, marginTop: 1 }}>Variation ref {ref(v.id)}</Text>
               </View>
@@ -108,7 +106,7 @@ export function InvoicePDF({ job }: { job: any }) {
         </View>
 
         {/* Signature record — the evidence behind every variation charged above */}
-        {signedWithRecord.length > 0 && (
+        {signedVariations.length > 0 && (
           <View break>
             <Text style={[styles.sectionTitle, { fontSize: 10, marginBottom: 2 }]}>Signature Record</Text>
             <Text style={{ fontSize: 9, color: colors.gray600, marginBottom: 12 }}>
@@ -117,7 +115,7 @@ export function InvoicePDF({ job }: { job: any }) {
               reproduced below.
             </Text>
 
-            {signedWithRecord.map((v: any) => (
+            {signedVariations.map((v: any) => (
               <View
                 key={v.id}
                 wrap={false}

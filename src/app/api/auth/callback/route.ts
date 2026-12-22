@@ -1,25 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { safeNextPath } from '@/lib/safe-next-path'
+import { startTrialIfNew } from '@/lib/trial'
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl
   const code = searchParams.get('code')
   const tokenHash = searchParams.get('token_hash')
   const type = searchParams.get('type')
-  const next = searchParams.get('next') ?? '/jobs'
 
   // Sanitise the redirect destination to prevent open redirects
-  const redirectTo = new URL(
-    next.startsWith('/') && !next.startsWith('//') ? next : '/jobs',
-    origin
-  )
+  const redirectTo = new URL(safeNextPath(searchParams.get('next')) ?? '/jobs', origin)
 
   const supabase = await createClient()
 
   // PKCE flow — preferred by newer Supabase clients
   if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) {
+      await startTrialIfNew(data.user.id)
       if (type === 'recovery') {
         return NextResponse.redirect(new URL('/reset-password', origin))
       }
@@ -34,11 +33,14 @@ export async function GET(request: NextRequest) {
 
   // Legacy token_hash flow — email confirmation, magic link
   if (tokenHash && type && ALLOWED_OTP_TYPES.includes(type as OtpType)) {
-    const { error } = await supabase.auth.verifyOtp({
+    const { data, error } = await supabase.auth.verifyOtp({
       type: type as OtpType,
       token_hash: tokenHash,
     })
     if (!error) {
+      // Before the recovery redirect: a reset link also confirms the address, so
+      // it can be someone's first sign-in.
+      if (data.user) await startTrialIfNew(data.user.id)
       if (type === 'recovery') {
         return NextResponse.redirect(new URL('/reset-password', origin))
       }

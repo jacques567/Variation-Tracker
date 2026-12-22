@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import { Poppins } from 'next/font/google'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase/server'
-import { isBetaMode } from '@/lib/subscription-evaluation'
+import { isAppOpen } from '@/lib/launch'
 
 const poppins = Poppins({
   weight: ['400', '500', '600', '700'],
@@ -11,10 +11,9 @@ const poppins = Poppins({
 })
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
-  // Production (non-beta) deployments are coming-soon-only — the auth pages
-  // only exist for the beta site. Anyone hitting /login, /register, or
-  // /forgot-password directly on the live domain lands back on the landing page.
-  if (!isBetaMode()) redirect('/')
+  // Before launch the live site is coming-soon-only: anyone hitting /login,
+  // /register or /forgot-password directly lands back on the landing page.
+  if (!isAppOpen()) redirect('/')
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()

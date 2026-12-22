@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Spinner } from '@/components/ui/Spinner'
 import { OAuthButtons } from '@/components/auth/OAuthButtons'
+import { safeNextPath } from '@/lib/safe-next-path'
 
 function LoginForm() {
   const router = useRouter()
@@ -44,13 +45,7 @@ function LoginForm() {
       const isAdmin = adminRes.ok
 
       // Honour the ?next= param set by middleware, fall back to /jobs or /admin
-      const next = searchParams.get('next')
-      const redirectTo =
-        next && next.startsWith('/') && !next.startsWith('//')
-          ? next
-          : isAdmin
-            ? '/admin'
-            : '/jobs'
+      const redirectTo = safeNextPath(searchParams.get('next')) ?? (isAdmin ? '/admin' : '/jobs')
 
       router.push(redirectTo)
     } catch (err) {
@@ -69,7 +64,7 @@ function LoginForm() {
 
         {callbackError === 'auth_callback_failed' && (
           <p className="text-sm text-vt-error bg-vt-error-bg rounded-xl px-3 py-2 -mt-2">
-            The confirmation link is invalid or has expired. Please try again.
+            That link has expired or was already used. Try signing in below. If your email still needs confirming, we&apos;ll send a new link.
           </p>
         )}
 

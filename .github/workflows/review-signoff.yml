@@ -33,25 +33,28 @@ jobs:
       ACTION: ${{ github.event.action }}
     steps:
       - name: New commits clear the old sign-off
-        if: env.ACTION == 'synchronize'
-        # Dependabot runs get a read-only token, so removal can fail there.
-        # Say so loudly: a label left behind would let a later label event
-        # pass on code nobody reviewed.
+        # First attempt only: re-running an old push's run must not strip a
+        # label that was re-added after the reviews ran on that code.
+        if: env.ACTION == 'synchronize' && github.run_attempt == 1
         run: |
           LABELS=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json labels -q '.labels[].name')
           if printf '%s\n' "$LABELS" | grep -qx reviewed; then
-            gh pr edit "$PR_NUMBER" --repo "$REPO" --remove-label reviewed \
-              || echo "::warning::Could not remove the stale 'reviewed' label. Remove it by hand, re-run both reviews, then re-add it."
+            # Dependabot runs get a read-only token, so removal can fail there.
+            # Fail the check rather than let the stale label count.
+            if ! gh pr edit "$PR_NUMBER" --repo "$REPO" --remove-label reviewed; then
+              echo "::error::Could not remove the stale 'reviewed' label. Remove it by hand, re-run both reviews, then re-add it."
+              echo "REMOVAL_FAILED=true" >> "$GITHUB_ENV"
+            fi
           fi
 
       - name: Require the `reviewed` label
         run: |
-          # Read the PR's labels now, not from the event payload, which can be
-          # out of date by the time this job runs.
+          # Decided only by the PR's labels right now, so re-running any old
+          # run reports the current state instead of leaving a stale red ✗.
           LABELS=$(gh pr view "$PR_NUMBER" --repo "$REPO" --json labels -q '.labels[].name')
           HAS_LABEL=false
           if printf '%s\n' "$LABELS" | grep -qx reviewed; then HAS_LABEL=true; fi
-          if [ "$ACTION" = "synchronize" ] || [ "$HAS_LABEL" != "true" ]; then
+          if [ "${REMOVAL_FAILED:-false}" = "true" ] || [ "$HAS_LABEL" != "true" ]; then
             echo "::error::Run /code-review and /security-review on this PR's latest code, post the results as a PR comment, then add the 'reviewed' label."
             exit 1
           fi

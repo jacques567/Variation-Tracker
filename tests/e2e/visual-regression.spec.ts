@@ -32,26 +32,17 @@ test.describe('Visual Regression', () => {
     });
   });
 
-  test('jobs dashboard visual snapshot', async ({ page }) => {
+  // These run signed out, so /jobs and /subscribe redirect to /login. Their old
+  // screenshots were just more copies of the login page, so they now check the
+  // redirect instead. Real snapshots of these pages need a signed-in test user.
+  test('jobs dashboard redirects to login when signed out', async ({ page }) => {
     await page.goto('/jobs');
-    await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(1000);
-
-    await expect(page).toHaveScreenshot('jobs-dashboard.png', {
-      stylePath: HIDE_DEV_BADGE,
-      maxDiffPixels: 150,
-    });
+    await expect(page).toHaveURL(/\/login/);
   });
 
-  test('subscribe page visual snapshot', async ({ page }) => {
+  test('subscribe page redirects to login when signed out', async ({ page }) => {
     await page.goto('/subscribe');
-    await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(1000);
-
-    await expect(page).toHaveScreenshot('subscribe-page.png', {
-      stylePath: HIDE_DEV_BADGE,
-      maxDiffPixels: 150,
-    });
+    await expect(page).toHaveURL(/\/login/);
   });
 
   test('admin page visual snapshot', async ({ page }) => {

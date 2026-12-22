@@ -21,9 +21,10 @@ Do not proceed with edits until feature branch is created.
 1. **Create feature branch** — `git checkout -b feature/description`
 2. **Make changes** — write code, commit frequently
 3. **Test locally** — run `npm run test:e2e` to verify all tests pass
-4. **Push to GitHub** — `git push origin feature-branch`
-5. **Create PR** — `gh pr create` to propose merge to main
-6. **Review & merge** — GitHub Actions verifies tests pass; Jacques merges (Claude never merges without explicit approval)
+4. **Run both reviews before the PR exists** (Cowork `docs/DEVELOPMENT_SOP.md` §5 Pre-PR gate) — `/code-review` and `/security-review` on the branch diff. Fix what they find and commit.
+5. **Push and create the PR** — `git push origin feature-branch`, then `gh pr create`. Always target `main`; never stack a PR on another PR's branch (PR #187 merged into #186's branch after #186 had already merged, and its code never reached main). The PR description states both review results and ends with the sign-off line for the commit that was reviewed: `Reviewed-SHA: <output of git rev-parse HEAD>`. The sign-off covers the reviewed code plus commits that only apply that review's findings; anything else new needs both reviews first.
+6. **New commits need a new sign-off** — any push changes the commit, so the check goes red until the description's `Reviewed-SHA:` line is updated to the new commit (`gh pr edit <N> --body-file …`; editing the description re-runs the check). What the new commit needs first: new code or an Auto-fix CI fix → both reviews on that commit's own diff; a merge of `main` into the branch → only a check of any conflict-resolution edits (the rest was reviewed in its own PRs); only applying the last review's findings → nothing more. For a PR Claude didn't open (e.g. Dependabot), put the line in a PR comment instead, then re-run the check: `gh run rerun <id of the latest "Review sign-off" run>`. A plain Dependabot minor/patch bump needs no reviews (SOP §5): once CI passes, comment `Reviewed-SHA: <sha> (minor/patch bump, no review needed)`. Never edit `.github/workflows/review-signoff.yml` to make it pass.
+7. **Merge** — GitHub blocks the merge until all 4 required checks pass (lint/build, security audit, E2E tests, "Claude reviews signed off"). Jacques merges (Claude never merges without explicit approval).
 
 **Before pushing, always run:**
 ```bash
@@ -53,7 +54,16 @@ This project includes visual regression tests (Playwright screenshots). Importan
 - **Template:** TypeScript (custom `main.yml` — more comprehensive than baseline)
 - **Workflow file:** `.github/workflows/main.yml`
 - **Checks:** Lint + type check + build → security audit + secret scan → E2E tests (Playwright)
-- **Branch protection:** Set on `main` — PRs required, checks must pass
+- **Review sign-off:** `.github/workflows/review-signoff.yml` passes only when the PR description (or an owner comment) has `Reviewed-SHA:` naming the PR's current commit (see Git Workflow steps 4–6). Replaced the `reviewed` label approach on 2026-12-22.
+- **Branch protection:** Set on `main` — PRs required; required checks: `1️⃣ Lint & Build Check`, `2️⃣ Security Audit`, `3️⃣ E2E Tests`, `4️⃣ Claude reviews signed off`. Until 2026-12-18 no checks were actually required, despite this line saying so. Dependabot PRs need a sign-off comment too (see step 6; the `/deps` skill gets them ready).
+
+---
+
+## Database (Supabase)
+
+- **Every new database function needs an explicit `GRANT EXECUTE` in its migration.** Since 2026-12-18, new functions are private by default (only their owner and `service_role` can run them; see `supabase/migrations/20261218120000_pen_test_follow_ups.sql`). Grant only the role that needs it: `authenticated` for signed-in users, `anon` only for public pages like `/sign/[token]`. A `SECURITY DEFINER` function must check its own permissions inside the function — the pen test found `sign_variation` exposed this way.
+- **Apply migrations by name** (Supabase MCP `apply_migration` or the SQL editor), never `supabase db push`: the live migration history doesn't match the repo's file list.
+- **Live database changes need Jacques's explicit OK**, after a dry run or an independent read-only review.
 
 ---
 

@@ -28,6 +28,10 @@ test.describe('Login Tracking & Rate Limiting', () => {
     // Wait for signup to complete (auto-confirm or email sent)
     await page.waitForURL(/\/(login|jobs)/)
 
+    // Signup can log the user straight in, and a signed-in user is redirected
+    // away from /register. Sign out so the second attempt reaches the form.
+    await page.context().clearCookies()
+
     // Second signup with same email — should error
     await page.goto('/register')
     await page.locator('input[name="full_name"]').fill('Another User')
@@ -66,7 +70,12 @@ test.describe('Login Tracking & Rate Limiting', () => {
     )
     expect(signupRes.ok(), `Signup API call failed: ${await signupRes.text()}`).toBeTruthy()
 
-    // Attempt 5 wrong passwords
+    // The signup request shares this context's cookies, so it may have signed
+    // us in — and a signed-in user is redirected away from /login.
+    await page.context().clearCookies()
+
+    // Attempt 5 wrong passwords. The lockout counts failures for this email
+    // from this IP (security_event_logs), so all 5 here count towards it.
     for (let i = 1; i <= 5; i++) {
       await page.goto('/login')
       await page.locator('input[name="email"]').fill(email)
@@ -131,10 +140,10 @@ test.describe('Login Tracking & Rate Limiting', () => {
   })
 
   /**
-   * Test: Failed login resets successful login
-   * If counter was at 4/5, then successful login should reset to 0
+   * Test: A few failed attempts (under the limit of 5) don't stop the real
+   * owner logging in with the right password.
    */
-  test('successful login resets attempt counter to 0', async ({ page }) => {
+  test('login still works after fewer than 5 failed attempts', async ({ page }) => {
     const email = `test-reset-counter-${timestamp}@example.com`
     const password = 'TestPassword123!'
 
@@ -147,6 +156,9 @@ test.describe('Login Tracking & Rate Limiting', () => {
     await page.locator('button[type="submit"]').click()
 
     await page.waitForURL(/\/(login|jobs)/)
+
+    // Signup may have signed us in; sign out so /login shows the form.
+    await page.context().clearCookies()
 
     // Make 3 failed login attempts
     for (let i = 0; i < 3; i++) {
@@ -168,7 +180,7 @@ test.describe('Login Tracking & Rate Limiting', () => {
     await expect(page).toHaveURL(/\/jobs/)
 
     // Verify no lockout message
-    const lockoutMsg = page.locator('text=/temporarily locked/i')
+    const lockoutMsg = page.locator('text=/temporarily locked|too many failed attempts/i')
     await expect(lockoutMsg).not.toBeVisible()
   })
 })

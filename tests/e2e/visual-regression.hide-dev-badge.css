@@ -1,0 +1,2 @@
+/* Hides Next.js's dev-mode badge in visual-regression screenshots; it is not part of the app. */
+nextjs-portal { display: none !important; }

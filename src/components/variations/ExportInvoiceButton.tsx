@@ -24,7 +24,7 @@ export default function ExportInvoiceButton({ jobId, jobName }: { jobId: string;
         href={`/api/pdf/invoice/${jobId}`}
         download={filename}
         onClick={showToast}
-        className="flex items-center gap-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg px-3 py-2 hover:bg-gray-50 transition-colors"
+        className="flex items-center gap-1.5 text-sm border border-vt-border text-vt-dark rounded-[10px] px-3 py-2 hover:bg-gray-50 transition-colors"
       >
         <Download className="w-4 h-4" />
         Export invoice

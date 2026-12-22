@@ -1,12 +1,11 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { isBetaMode } from '@/lib/subscription-evaluation'
+import { isAppOpen } from '@/lib/launch'
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
-  // Production (non-beta) deployments are coming-soon-only — the auth pages
-  // only exist for the beta site. Anyone hitting /login, /register, or
-  // /forgot-password directly on the live domain lands back on the landing page.
-  if (!isBetaMode()) redirect('/')
+  // Before launch the live site is coming-soon-only: anyone hitting /login,
+  // /register or /forgot-password directly lands back on the landing page.
+  if (!isAppOpen()) redirect('/')
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()

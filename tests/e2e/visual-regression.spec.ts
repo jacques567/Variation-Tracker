@@ -46,28 +46,35 @@ test.describe('Visual Regression', () => {
   });
 
   // Signed-in pages use one fixed account that no other test writes to, so
-  // what it shows (an empty jobs list, the trial offer) stays the same run to
-  // run. Its password lives in .env.local (E2E_VISUAL_USER_PASSWORD, see
+  // what it shows (an empty jobs list, the beta-access screen) stays the same
+  // run to run. Its password lives in .env.local (E2E_VISUAL_USER_PASSWORD, see
   // .env.example), never in the repo. The global teardown only deletes
-  // @example.com accounts, so this one persists.
+  // @example.com accounts, so this one persists. The snapshots assume
+  // NEXT_PUBLIC_BETA_MODE=true (as local E2E runs need anyway); without it
+  // /subscribe shows the paid plans and /jobs can redirect after the trial.
   test.describe('signed in', () => {
     const VISUAL_USER_EMAIL = 'qa-visual@vartracker-test.internal';
     const password = process.env.E2E_VISUAL_USER_PASSWORD;
 
     test.skip(!password, 'Set E2E_VISUAL_USER_PASSWORD in .env.local to run signed-in visual tests');
+    test.skip(process.env.NEXT_PUBLIC_BETA_MODE !== 'true', 'Signed-in visual snapshots assume NEXT_PUBLIC_BETA_MODE=true');
 
     test.beforeEach(async ({ page }) => {
       const login = () => page.request.post('/api/auth/login', { data: { email: VISUAL_USER_EMAIL, password } });
       let res = await login();
       if (res.status() === 401) {
         // First run on a fresh database: create the account, then sign in.
-        const signup = await page.request.post('/api/auth/signup', {
+        // Tests run in parallel, so another worker may create it first; an
+        // "already registered" reply is fine, just sign in again.
+        await page.request.post('/api/auth/signup', {
           data: { email: VISUAL_USER_EMAIL, password, full_name: 'Visual QA' },
         });
-        expect(signup.ok(), `Creating the visual-test account failed: ${await signup.text()}`).toBeTruthy();
         res = await login();
       }
-      expect(res.ok(), `Signing in the visual-test account failed: ${await res.text()}`).toBeTruthy();
+      expect(
+        res.ok(),
+        `Signing in ${VISUAL_USER_EMAIL} failed (${res.status()}). If the account already exists, E2E_VISUAL_USER_PASSWORD in .env.local must match its password.`
+      ).toBeTruthy();
     });
 
     test('jobs dashboard visual snapshot', async ({ page }) => {

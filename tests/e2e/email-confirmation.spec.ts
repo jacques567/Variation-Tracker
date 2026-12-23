@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { createConfirmationToken } from '../../src/lib/email-confirmation';
 import { adminClient, canSeedUsers, createTestUser, noSeedReason, openEmailLink, ownIpHeaders } from './helpers/test-user';
 
 /**
@@ -64,6 +65,26 @@ test.describe('Email confirmation', () => {
     expect(await subscriptionStatus()).toBe('trialing');
     expect((await request.get('/jobs', { maxRedirects: 0 })).status()).toBe(200);
   });
+
+  // Uses the exact token we email. Making a separate link here would hide a dead one.
+  for (const [name, seedFirst] of [['a new account', false], ['an existing unconfirmed account', true]] as const) {
+    test(`the link emailed at signup works for ${name}`, async ({ request }) => {
+      if (seedFirst) userId = await createTestUser(email, 'StrangersPassword1!', { confirmed: false });
+
+      const token = await createConfirmationToken({ email, password, fullName: 'Real Owner' });
+      const { data } = await adminClient().from('contractors').select('id, full_name').eq('email', email).single();
+      userId = data.id;
+      expect(data.full_name).toBe('Real Owner');
+
+      const response = await request.get('/api/auth/callback', {
+        params: { type: 'signup', token_hash: token! },
+        maxRedirects: 0,
+      });
+      expect(new URL(response.headers()['location']).pathname).toBe('/jobs');
+      expect(await subscriptionStatus()).toBe('trialing');
+      expect((await request.post('/api/auth/login', { data: { email, password } })).status()).toBe(200);
+    });
+  }
 
   test('a password reset as the first sign-in still starts the trial', async ({ request }) => {
     userId = await createTestUser(email, password, { confirmed: false });

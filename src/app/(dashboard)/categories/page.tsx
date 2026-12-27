@@ -24,7 +24,7 @@ export default function CategoriesPage() {
   const [creating, setCreating] = useState(false)
   const [newCategoryName, setNewCategoryName] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [deleteWarning, setDeleteWarning] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<(JobCategory & { job_count: number }) | null>(null)
   const [assigningJobId, setAssigningJobId] = useState<string | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
   const [selectedCategory, setSelectedCategory] = useState<string>('')
@@ -134,28 +134,15 @@ export default function CategoriesPage() {
     router.push(returnTo)
   }
 
-  async function handleDelete(categoryId: string, categoryName: string, jobCount: number) {
-    if (jobCount > 0) {
-      setDeleteWarning(`This category has ${jobCount} job${jobCount === 1 ? '' : 's'}. Are you sure you want to delete it?`)
-      return
-    }
-
-    try {
-      const supabase = createClient()
-      const { error: deleteError } = await supabase
-        .from('job_categories')
-        .delete()
-        .eq('id', categoryId)
-
-      if (deleteError) throw deleteError
-      setDeleteWarning(null)
-      await loadCategories()
-    } catch (err: any) {
-      setError(err.message)
+  function handleDelete(category: JobCategory & { job_count: number }) {
+    if (category.job_count > 0) {
+      setPendingDelete(category)
+    } else {
+      void deleteCategory(category.id)
     }
   }
 
-  async function confirmDelete(categoryId: string) {
+  async function deleteCategory(categoryId: string) {
     try {
       const supabase = createClient()
       const { error: deleteError } = await supabase
@@ -164,7 +151,7 @@ export default function CategoriesPage() {
         .eq('id', categoryId)
 
       if (deleteError) throw deleteError
-      setDeleteWarning(null)
+      setPendingDelete(null)
       await loadCategories()
     } catch (err: any) {
       setError(err.message)
@@ -300,21 +287,20 @@ export default function CategoriesPage() {
             </div>
           )}
 
-          {deleteWarning && (
+          {pendingDelete && (
             <div className="mb-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-              <p className="text-sm text-yellow-800 mb-3">{deleteWarning}</p>
+              <p className="text-sm text-yellow-800 mb-3">
+                &ldquo;{pendingDelete.name}&rdquo; has {pendingDelete.job_count} job{pendingDelete.job_count === 1 ? '' : 's'}. Are you sure you want to delete it?
+              </p>
               <div className="flex gap-2">
                 <button
-                  onClick={() => setDeleteWarning(null)}
+                  onClick={() => setPendingDelete(null)}
                   className="px-3 py-1.5 text-sm border border-yellow-300 rounded hover:bg-yellow-100"
                 >
                   Cancel
                 </button>
                 <button
-                  onClick={() => {
-                    const cat = categories.find(c => c.job_count > 0)
-                    if (cat) confirmDelete(cat.id)
-                  }}
+                  onClick={() => deleteCategory(pendingDelete.id)}
                   className="px-3 py-1.5 text-sm bg-red-600 text-white rounded hover:bg-red-700"
                 >
                   Delete Anyway
@@ -336,7 +322,7 @@ export default function CategoriesPage() {
                     <p className="text-xs text-gray-500">{cat.job_count} job{cat.job_count === 1 ? '' : 's'}</p>
                   </div>
                   <button
-                    onClick={() => handleDelete(cat.id, cat.name, cat.job_count)}
+                    onClick={() => handleDelete(cat)}
                     className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
                     title="Delete category"
                   >

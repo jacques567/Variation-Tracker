@@ -10,7 +10,9 @@ const csp = [
   // Dev also needs 'unsafe-eval' for React's dev-mode debugging (never used in production).
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  // Variation photos are served from Supabase Storage; blob: is the preview of a
+  // photo picked on the new-variation form, before it is uploaded.
+  "img-src 'self' data: blob: https://*.supabase.co",
   "font-src 'self' data:",
   // Supabase client (auth + realtime), Sentry error reporting, and the
   // postcodes.io lookup used by PostcodeLookup (src/components/jobs/PostcodeLookup.tsx).

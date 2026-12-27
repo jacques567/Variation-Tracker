@@ -17,7 +17,7 @@ export default function TrialExpiryBanner({ daysRemaining }: TrialExpiryBannerPr
     daysRemaining <= 0
       ? 'Your free trial ends today.'
       : daysRemaining === 1
-        ? 'Your free trial ends tomorrow.'
+        ? 'Your free trial ends in less than 24 hours.'
         : `Your free trial ends in ${daysRemaining} days.`
 
   return (

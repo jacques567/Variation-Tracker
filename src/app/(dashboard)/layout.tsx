@@ -52,13 +52,13 @@ export default async function DashboardLayout({
       {!betaMode && <SubscriptionGate isValid={isValid} />}
       <NavBar contractor={contractor} hasSubscription={betaMode || isValid} />
       <PaymentWarning
-        subscriptionStatus={contractor?.subscription_status ?? null}
+        subscriptionStatus={betaMode ? null : contractor?.subscription_status ?? null}
         daysRemaining={graceDaysRemaining}
       />
       <TrialExpiryBanner daysRemaining={trialDaysRemaining} />
-      <main className="flex-1 max-w-4xl mx-auto px-4 py-6 w-full">
+      <div className="flex-1 max-w-4xl mx-auto px-4 py-6 w-full">
         {children}
-      </main>
+      </div>
     </div>
   )
 }

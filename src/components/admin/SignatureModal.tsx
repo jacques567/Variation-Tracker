@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { fetchCsrfToken } from '@/lib/csrf-client'
 import { formatDate, formatCurrency } from '@/lib/utils'
 
 interface Signature {
@@ -29,33 +30,19 @@ export default function SignatureModal({
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const [notes, setNotes] = useState(signature.admin_notes || '')
+  const [savedNotes, setSavedNotes] = useState(signature.admin_notes || '')
+  const [saveError, setSaveError] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
-  const [csrfToken, setCsrfToken] = useState<string | null>(null)
-
-  useEffect(() => {
-    async function fetchCsrfToken() {
-      try {
-        const res = await fetch('/api/csrf-token')
-        const data = await res.json()
-        setCsrfToken(data.csrfToken)
-      } catch (err) {
-        console.error('Failed to fetch CSRF token:', err)
-      }
-    }
-    fetchCsrfToken()
-  }, [])
 
   async function saveNotes() {
-    if (notes === signature.admin_notes) return
-    if (!csrfToken) {
-      setSaveSuccess(false)
-      return
-    }
+    if (notes === savedNotes) return
 
     setIsSaving(true)
+    setSaveError(false)
 
     try {
+      const csrfToken = await fetchCsrfToken()
       const res = await fetch(`/api/signatures/${signature.id}/notes`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -63,12 +50,16 @@ export default function SignatureModal({
       })
 
       setIsSaving(false)
-      if (res.ok) {
+      if (!res.ok) {
+        setSaveError(true)
+      } else {
+        setSavedNotes(notes)
         setSaveSuccess(true)
         setTimeout(() => setSaveSuccess(false), 2000)
       }
     } catch (err) {
       setIsSaving(false)
+      setSaveError(true)
       console.error('Failed to save notes:', err)
     }
   }
@@ -144,12 +135,15 @@ export default function SignatureModal({
                   className="w-full border border-gray-300 rounded-lg p-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-gray-900"
                   rows={3}
                 />
+                {saveError && (
+                  <p role="alert" className="text-sm text-red-600 mt-2">Couldn&apos;t save your notes. Please try again.</p>
+                )}
               </div>
 
               <div className="flex gap-2">
                 <button
                   onClick={saveNotes}
-                  disabled={isSaving || notes === signature.admin_notes}
+                  disabled={isSaving || notes === savedNotes}
                   className="flex-1 bg-blue-600 text-white rounded-lg px-4 py-2.5 text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors"
                 >
                   {isSaving ? 'Saving...' : saveSuccess ? '✓ Saved' : 'Save notes'}

@@ -4,6 +4,7 @@ import {
   formatCurrency as fmt,
   formatDateTime as fmtDateTime,
   formatReference as ref,
+  UK_TIMEZONE,
 } from '@/lib/utils'
 
 // Line-item dates use an abbreviated month to keep the table narrow — the only
@@ -11,7 +12,7 @@ import {
 // not: those come from formatDateTime() so the printed record and the on-screen
 // record are always the same string.
 function fmtDate(d: string) {
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(d))
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: UK_TIMEZONE }).format(new Date(d))
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

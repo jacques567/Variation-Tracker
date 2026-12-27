@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter, usePathname } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { Briefcase, LogOut } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useEffect, useState } from 'react'
@@ -9,7 +9,6 @@ import type { Contractor } from '@/types'
 
 export default function NavBar({ contractor, hasSubscription }: { contractor: Contractor | null; hasSubscription?: boolean }) {
   const router = useRouter()
-  const pathname = usePathname()
   const [isAdmin, setIsAdmin] = useState(false)
 
   useEffect(() => {

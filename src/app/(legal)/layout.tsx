@@ -18,9 +18,9 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
       </header>
 
       {/* Content */}
-      <main className="max-w-3xl mx-auto px-4 py-12 sm:px-6 flex-1">
+      <div className="max-w-3xl mx-auto px-4 py-12 sm:px-6 flex-1">
         {children}
-      </main>
+      </div>
     </div>
   );
 }

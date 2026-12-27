@@ -30,6 +30,7 @@ export async function GET(
       .select('*, contractor:contractors(*), variations(*, signature:signatures(*))')
       .eq('id', jobId)
       .eq('contractor_id', user.id)
+      .order('created_at', { referencedTable: 'variations' })
       .single()
 
     if (!job) {

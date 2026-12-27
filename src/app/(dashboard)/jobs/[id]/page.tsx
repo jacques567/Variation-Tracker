@@ -20,6 +20,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
     .select('*, variations(*, signature:signatures(*))')
     .eq('id', id)
     .eq('contractor_id', user.id)
+    // Without an order, a variation can change place in the list when it's signed.
+    .order('created_at', { referencedTable: 'variations' })
     .single()
 
   if (!job) notFound()
@@ -32,7 +34,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
 
   const variations = job.variations ?? []
   const signedTotal = variations.filter((v: { status: string; signature: Signature | null }) => v.status === 'signed' && v.signature).reduce((s: number, v: { cost: number }) => s + v.cost, 0)
-  const pendingTotal = variations.filter((v: { status: string }) => v.status === 'pending').reduce((s: number, v: { cost: number }) => s + v.cost, 0)
+  const pendingTotal = variations.filter((v: { status: string }) => v.status !== 'signed').reduce((s: number, v: { cost: number }) => s + v.cost, 0)
   const grandTotal = job.original_value + signedTotal
 
   return (
@@ -84,7 +86,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
         </div>
       </div>
 
-      {pendingTotal > 0 && (
+      {pendingTotal !== 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-6 text-sm text-amber-800">
           {formatCurrency(pendingTotal)} in variations awaiting client sign-off
         </div>
@@ -112,7 +114,6 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             <VariationRow
               key={v.id}
               variation={v}
-              jobId={id}
               jobName={job.job_name}
               clientName={job.client_name}
               companyName={contractor?.company_name ?? null}

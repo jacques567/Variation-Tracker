@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { Check, Zap, AlertTriangle, XCircle, Clock } from 'lucide-react'
 import { SubscribeButton, ManageSubscriptionButton } from './subscribe-button'
-import { evaluateSubscription } from '@/lib/subscription-guard'
+import { evaluateSubscription, isBetaMode } from '@/lib/subscription-guard'
 
 const features = [
   'Unlimited jobs and variations',
@@ -13,10 +13,8 @@ const features = [
   'Running total updated automatically',
 ]
 
-const isBetaMode = process.env.NEXT_PUBLIC_BETA_MODE === 'true'
-
 export default async function SubscribePage() {
-  if (isBetaMode) {
+  if (isBetaMode()) {
     return (
       <div className="max-w-sm mx-auto pt-8 text-center">
         <div className="inline-flex items-center justify-center w-12 h-12 bg-green-100 rounded-full mb-4">

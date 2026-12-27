@@ -43,15 +43,22 @@ export async function PATCH(
       return NextResponse.json(Errors.invalidInput('Invalid email address').toJSON(), { status: 400 })
     }
 
-    const { error: updateError } = await supabase
+    // Row security makes a job that isn't theirs match nothing rather than fail,
+    // so without the returned rows this would report success for no change.
+    const { data: updated, error: updateError } = await supabase
       .from('jobs')
       .update({ client_email: client_email.trim().toLowerCase() })
       .eq('id', jobId)
       .eq('contractor_id', user.id)
+      .select('id')
 
     if (updateError) {
       console.error('Job update error:', updateError)
       return NextResponse.json(Errors.databaseError().toJSON(), { status: 500 })
+    }
+
+    if (!updated.length) {
+      return NextResponse.json(Errors.notFound('Job').toJSON(), { status: 404 })
     }
 
     return NextResponse.json({ success: true })

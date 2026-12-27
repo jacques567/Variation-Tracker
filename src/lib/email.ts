@@ -1,4 +1,6 @@
-import { Resend } from 'resend'
+import { Resend, type CreateEmailOptions } from 'resend'
+import { appUrl } from '@/lib/app-url'
+import { formatCurrency, formatDate } from '@/lib/utils'
 
 const FROM_ADDRESS = 'noreply@vartracker.com'
 
@@ -30,22 +32,27 @@ export interface SignatureConfirmationParams {
   signedAt: string
 }
 
-function formatCurrency(pence: number): string {
-  return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(pence / 100)
+/**
+ * Sends one notification email and reports whether it went out. Never throws:
+ * the caller is finishing a signature or part-way through a batch, and one
+ * failed email must not abort either. Callers stamp a notice as sent only when
+ * this returns true, so the daily cron can retry the rest.
+ */
+async function trySend(label: string, message: CreateEmailOptions): Promise<boolean> {
+  try {
+    const { error } = await getResendClient().emails.send(message)
+    if (!error) return true
+    console.error(`Failed to send ${label} email:`, error)
+  } catch (err) {
+    // Covers a missing RESEND_API_KEY and any network-level throw.
+    console.error(`Failed to send ${label} email:`, err)
+  }
+  return false
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
-}
-
-export async function sendSignatureConfirmation(params: SignatureConfirmationParams) {
+export async function sendSignatureConfirmation(params: SignatureConfirmationParams): Promise<boolean> {
   const { clientEmail, clientName, jobName, address, description, cost, signedAt } = params
 
-  const resend = getResendClient()
   // Escape all dynamic values before HTML interpolation to prevent email injection.
   const safeJobName     = escapeHtml(jobName)
   const safeClientName  = escapeHtml(clientName)
@@ -54,7 +61,7 @@ export async function sendSignatureConfirmation(params: SignatureConfirmationPar
   const safeCost        = escapeHtml(formatCurrency(cost))
   const safeSignedAt    = escapeHtml(formatDate(signedAt))
 
-  const { error } = await resend.emails.send({
+  return trySend('signature confirmation', {
     from: FROM_ADDRESS,
     to: clientEmail,
     subject: `Variation authorised — ${jobName}`, // plain text — do not HTML-escape
@@ -100,11 +107,6 @@ export async function sendSignatureConfirmation(params: SignatureConfirmationPar
       </html>
     `,
   })
-
-  if (error) {
-    // Log but don't throw — signing itself succeeded, email is best-effort
-    console.error('Failed to send signature confirmation email:', error)
-  }
 }
 
 export interface VariationExpiryParams {
@@ -115,8 +117,6 @@ export interface VariationExpiryParams {
   cost: number // in pence
   expiresAt: string
 }
-
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://vartracker.com'
 
 export interface VariationSignedParams {
   contractorEmail: string
@@ -129,100 +129,75 @@ export interface VariationSignedParams {
   signedAt: string
 }
 
-/**
- * Sent to the contractor the moment their client signs a variation.
- *
- * Unlike the other senders in this file, this one RETURNS whether the send
- * succeeded instead of only logging. Callers use that to decide whether to stamp
- * variations.signed_notice_sent_at — marking a failed send as sent would drop the
- * notification permanently, since the reconciliation cron only retries rows where
- * that column is still null.
- */
+/** Sent to the contractor the moment their client signs a variation. */
 export async function sendVariationSignedNotice(params: VariationSignedParams): Promise<boolean> {
   const { contractorEmail, jobId, jobName, address, description, cost, signerName, signedAt } = params
 
-  try {
-    const resend = getResendClient()
-    const safeJobName     = escapeHtml(jobName)
-    const safeDescription = escapeHtml(description)
-    const safeAddress     = escapeHtml(address)
-    const safeCost        = escapeHtml(formatCurrency(cost))
-    const safeSignerName  = escapeHtml(signerName)
-    const safeSignedAt    = escapeHtml(formatDate(signedAt))
+  const safeJobName     = escapeHtml(jobName)
+  const safeDescription = escapeHtml(description)
+  const safeAddress     = escapeHtml(address)
+  const safeCost        = escapeHtml(formatCurrency(cost))
+  const safeSignerName  = escapeHtml(signerName)
+  const safeSignedAt    = escapeHtml(formatDate(signedAt))
 
-    const { error } = await resend.emails.send({
-      from: FROM_ADDRESS,
-      to: contractorEmail,
-      subject: `Signed: ${formatCurrency(cost)} variation on "${jobName}"`, // plain text — do not HTML-escape
-      html: `
-        <!DOCTYPE html>
-        <html>
-          <head><meta charset="utf-8"></head>
-          <body style="font-family: sans-serif; color: #111; max-width: 560px; margin: 0 auto; padding: 32px 16px;">
-            <p style="font-size: 14px; color: #16a34a; margin-bottom: 4px;">Variation signed</p>
-            <h1 style="font-size: 20px; margin: 0 0 24px;">${safeJobName}</h1>
+  return trySend('variation signed notice', {
+    from: FROM_ADDRESS,
+    to: contractorEmail,
+    subject: `Signed: ${formatCurrency(cost)} variation on "${jobName}"`, // plain text — do not HTML-escape
+    html: `
+      <!DOCTYPE html>
+      <html>
+        <head><meta charset="utf-8"></head>
+        <body style="font-family: sans-serif; color: #111; max-width: 560px; margin: 0 auto; padding: 32px 16px;">
+          <p style="font-size: 14px; color: #16a34a; margin-bottom: 4px;">Variation signed</p>
+          <h1 style="font-size: 20px; margin: 0 0 24px;">${safeJobName}</h1>
 
-            <p style="font-size: 15px;">
-              <strong>${safeSignerName}</strong> signed off on this variation on ${safeSignedAt}.
-              It now counts towards the job's running total.
-            </p>
+          <p style="font-size: 15px;">
+            <strong>${safeSignerName}</strong> signed off on this variation on ${safeSignedAt}.
+            It now counts towards the job's running total.
+          </p>
 
-            <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 20px; margin: 24px 0;">
-              <p style="margin: 0 0 8px; font-size: 13px; color: #666;">Description of work</p>
-              <p style="margin: 0 0 16px; font-size: 15px; font-weight: 500;">${safeDescription}</p>
+          <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 20px; margin: 24px 0;">
+            <p style="margin: 0 0 8px; font-size: 13px; color: #666;">Description of work</p>
+            <p style="margin: 0 0 16px; font-size: 15px; font-weight: 500;">${safeDescription}</p>
 
-              <hr style="border: none; border-top: 1px solid #bbf7d0; margin: 16px 0;">
+            <hr style="border: none; border-top: 1px solid #bbf7d0; margin: 16px 0;">
 
-              <table style="width: 100%; font-size: 14px;">
-                <tr>
-                  <td style="color: #666;">Site address</td>
-                  <td style="text-align: right;">${safeAddress}</td>
-                </tr>
-                <tr>
-                  <td style="color: #666; padding-top: 8px;">Additional cost</td>
-                  <td style="text-align: right; padding-top: 8px; font-weight: 700; font-size: 18px;">${safeCost}</td>
-                </tr>
-                <tr>
-                  <td style="color: #666; padding-top: 8px;">Signed by</td>
-                  <td style="text-align: right; padding-top: 8px;">${safeSignerName}</td>
-                </tr>
-              </table>
-            </div>
+            <table style="width: 100%; font-size: 14px;">
+              <tr>
+                <td style="color: #666;">Site address</td>
+                <td style="text-align: right;">${safeAddress}</td>
+              </tr>
+              <tr>
+                <td style="color: #666; padding-top: 8px;">Additional cost</td>
+                <td style="text-align: right; padding-top: 8px; font-weight: 700; font-size: 18px;">${safeCost}</td>
+              </tr>
+              <tr>
+                <td style="color: #666; padding-top: 8px;">Signed by</td>
+                <td style="text-align: right; padding-top: 8px;">${safeSignerName}</td>
+              </tr>
+            </table>
+          </div>
 
-            <p style="font-size: 13px;"><a href="${APP_URL}/jobs/${encodeURIComponent(jobId)}" style="color: #2563eb;">View this job in VarTracker →</a></p>
-            <p style="font-size: 13px; color: #aaa; margin-top: 32px;">VarTracker · vartracker.com</p>
-          </body>
-        </html>
-      `,
-    })
-
-    if (error) {
-      console.error('Failed to send variation signed notice email:', error)
-      return false
-    }
-
-    return true
-  } catch (err) {
-    // Covers a missing RESEND_API_KEY and any network-level throw. Never rethrow —
-    // the caller is either finishing a successful signature or mid-sweep over a
-    // batch, and neither should be aborted by one failed email.
-    console.error('Failed to send variation signed notice email:', err)
-    return false
-  }
+          <p style="font-size: 13px;"><a href="${appUrl}/jobs/${encodeURIComponent(jobId)}" style="color: #2563eb;">View this job in VarTracker →</a></p>
+          <p style="font-size: 13px; color: #aaa; margin-top: 32px;">VarTracker · vartracker.com</p>
+        </body>
+      </html>
+    `,
+  })
 }
 
 /** Sent ~2 days before a signing link expires, so the contractor can chase the client. */
-export async function sendVariationExpiryReminder(params: VariationExpiryParams) {
+export async function sendVariationExpiryReminder(params: VariationExpiryParams): Promise<boolean> {
   const { contractorEmail, jobName, address, description, cost, expiresAt } = params
 
-  const resend = getResendClient()
   const safeJobName     = escapeHtml(jobName)
   const safeDescription = escapeHtml(description)
   const safeAddress     = escapeHtml(address)
   const safeCost        = escapeHtml(formatCurrency(cost))
   const safeExpiresAt   = escapeHtml(formatDate(expiresAt))
 
-  const { error } = await resend.emails.send({
+  return trySend('variation expiry reminder', {
     from: FROM_ADDRESS,
     to: contractorEmail,
     subject: `Reminder: signature needed on "${jobName}" by ${formatDate(expiresAt)}`, // plain text — do not HTML-escape
@@ -257,30 +232,25 @@ export async function sendVariationExpiryReminder(params: VariationExpiryParams)
             </table>
           </div>
 
-          <p style="font-size: 13px;"><a href="${APP_URL}/jobs" style="color: #2563eb;">View this job in VarTracker →</a></p>
+          <p style="font-size: 13px;"><a href="${appUrl}/jobs" style="color: #2563eb;">View this job in VarTracker →</a></p>
           <p style="font-size: 13px; color: #aaa; margin-top: 32px;">VarTracker · vartracker.com</p>
         </body>
       </html>
     `,
   })
-
-  if (error) {
-    console.error('Failed to send variation expiry reminder email:', error)
-  }
 }
 
 /** Sent once a signing link has expired unsigned, so the contractor knows to re-issue it. */
-export async function sendVariationExpiredNotice(params: VariationExpiryParams) {
+export async function sendVariationExpiredNotice(params: VariationExpiryParams): Promise<boolean> {
   const { contractorEmail, jobName, address, description, cost, expiresAt } = params
 
-  const resend = getResendClient()
   const safeJobName     = escapeHtml(jobName)
   const safeDescription = escapeHtml(description)
   const safeAddress     = escapeHtml(address)
   const safeCost        = escapeHtml(formatCurrency(cost))
   const safeExpiresAt   = escapeHtml(formatDate(expiresAt))
 
-  const { error } = await resend.emails.send({
+  return trySend('variation expired notice', {
     from: FROM_ADDRESS,
     to: contractorEmail,
     subject: `Signing link expired — "${jobName}" needs to be re-issued`, // plain text — do not HTML-escape
@@ -316,16 +286,12 @@ export async function sendVariationExpiredNotice(params: VariationExpiryParams) 
             </table>
           </div>
 
-          <p style="font-size: 13px;"><a href="${APP_URL}/jobs" style="color: #2563eb;">Re-issue this variation →</a></p>
+          <p style="font-size: 13px;"><a href="${appUrl}/jobs" style="color: #2563eb;">Re-issue this variation →</a></p>
           <p style="font-size: 13px; color: #aaa; margin-top: 32px;">VarTracker · vartracker.com</p>
         </body>
       </html>
     `,
   })
-
-  if (error) {
-    console.error('Failed to send variation expired notice email:', error)
-  }
 }
 
 /**

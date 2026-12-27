@@ -326,6 +326,7 @@ export default function CategoriesPage() {
                       onClick={() => handleDelete(cat)}
                       className="p-3.5 -m-3.5 text-[#7C8798] hover:text-vt-error hover:bg-red-50 rounded transition-colors"
                       aria-label={`Delete ${cat.name} category`}
+                      title="Delete category"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

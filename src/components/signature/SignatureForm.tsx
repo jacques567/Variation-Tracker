@@ -3,10 +3,8 @@
 import { useRef, useState, useEffect } from 'react'
 import SignatureCanvas from 'react-signature-canvas'
 import SignedConfirmation from './SignedConfirmation'
-
-function formatCurrency(pence: number): string {
-  return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(pence / 100)
-}
+import { fetchCsrfToken } from '@/lib/csrf-client'
+import { formatCurrency } from '@/lib/utils'
 
 function buildDeclaration(name: string, cost: number): string {
   const who = name.trim() ? ` I ${name.trim()}` : ''
@@ -31,41 +29,12 @@ export default function SignatureForm({
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [isEmpty, setIsEmpty] = useState(true)
-  const [csrfToken, setCsrfToken] = useState<string | null>(null)
   const [emailWarning, setEmailWarning] = useState<string | null>(null)
 
   // Single source of truth for the consent wording. The exact string shown on
   // screen is the exact string stored against the signature — deriving both
   // from here means the displayed and recorded declarations cannot drift apart.
   const declarationText = buildDeclaration(clientName, cost)
-
-  // The token is single-use server-side — verifyCsrfToken() marks it consumed
-  // on *any* /api/sign attempt, even one that goes on to fail a later check
-  // (e.g. content_mismatch). Without a refetch, a retry after such a failure
-  // reuses the now-dead cached token and fails again with "Invalid security
-  // token" instead of the real error — so this is pulled out for reuse.
-  async function fetchCsrfToken() {
-    try {
-      const res = await fetch('/api/csrf-token')
-      const data = await res.json()
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem('csrfToken', data.csrfToken)
-      }
-      setCsrfToken(data.csrfToken)
-    } catch (err) {
-      console.error('Failed to fetch CSRF token:', err)
-      setError('Failed to load security token. Please refresh the page.')
-    }
-  }
-
-  useEffect(() => {
-    const cached = typeof window !== 'undefined' ? sessionStorage.getItem('csrfToken') : null
-    if (cached) {
-      setCsrfToken(cached)
-      return
-    }
-    fetchCsrfToken()
-  }, [])
 
   function clearSignature() {
     sigRef.current?.clear()
@@ -113,13 +82,13 @@ export default function SignatureForm({
     e.preventDefault()
     if (!clientName.trim()) { setError('Please enter your name'); return }
     if (sigRef.current?.isEmpty()) { setError('Please sign before submitting'); return }
-    if (!csrfToken) { setError('Security token missing. Please refresh and try again.'); return }
     setError(null)
     setLoading(true)
 
     const signatureData = sigRef.current!.toDataURL('image/png')
 
     try {
+      const csrfToken = await fetchCsrfToken()
       const res = await fetch('/api/sign', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -138,17 +107,14 @@ export default function SignatureForm({
       if (!res.ok) {
         setError(data.message || 'Failed to save signature. Please try again.')
         setLoading(false)
-        // The token behind this failed attempt is now consumed server-side
-        // regardless of why it failed — get a fresh one so an immediate retry
-        // doesn't surface an unrelated "Invalid security token" error.
-        if (typeof window !== 'undefined') sessionStorage.removeItem('csrfToken')
-        setCsrfToken(null)
-        fetchCsrfToken()
         return
       }
 
       if (data.emailWarning) {
+        // Refreshing would swap this form for the "Already signed" page and the
+        // warning would never be seen.
         setEmailWarning(data.emailWarning)
+        return
       }
 
       // No router.refresh() here: the server would swap this whole component
@@ -237,7 +203,7 @@ export default function SignatureForm({
 
       <button
         type="submit"
-        disabled={loading || !csrfToken || isEmpty}
+        disabled={loading || isEmpty}
         className="w-full bg-vt-primary text-white rounded-[10px] px-4 py-[13px] text-sm font-semibold hover:bg-vt-primary-hover disabled:opacity-50 transition-colors"
       >
         {loading ? 'Submitting…' : 'Sign and agree'}

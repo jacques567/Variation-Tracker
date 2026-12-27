@@ -32,8 +32,9 @@ function LoginForm() {
       })
 
       if (!res.ok) {
-        const { error: apiError } = await res.json()
-        setError(apiError || 'Login failed')
+        // The rate limiter replies with `message`; everything else uses `error`.
+        const { error: apiError, message } = await res.json()
+        setError(apiError || message || 'Login failed')
         setLoading(false)
         return
       }

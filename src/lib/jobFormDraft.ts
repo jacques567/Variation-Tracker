@@ -18,7 +18,12 @@ export function getJobFormDraftKey(userId: string | null): string {
 
 export function readJobFormDraft(userId: string | null): JobFormData | null {
   const saved = sessionStorage.getItem(getJobFormDraftKey(userId))
-  return saved ? JSON.parse(saved) : null
+  if (!saved) return null
+  try {
+    return JSON.parse(saved)
+  } catch {
+    return null // a damaged draft must not stop the form opening
+  }
 }
 
 export function writeJobFormDraft(userId: string | null, data: JobFormData): void {

@@ -43,7 +43,7 @@ This project includes visual regression tests (Playwright screenshots). Importan
 - **CI/CD (GitHub Actions)**: Visual regression tests are **skipped** because snapshots are OS-specific
   - macOS and Linux render pages differently
   - This prevents flaky CI failures
-  - Functional tests (104) still run and pass
+  - Functional tests still run and pass
 - **If visual regression fails locally**: Review the diff, update snapshots if intentional (`npm run test:e2e -- --update-snapshots`), commit them
 
 ---
@@ -74,6 +74,8 @@ This project includes visual regression tests (Playwright screenshots). Importan
 - `testing/archive/` — superseded Playwright configs (`playwright.config.ts`, `playwright.production.config.ts`). Active config: `testing/playwright.production.v2.config.ts`
 - `building/archive/` — misplaced Next.js artifacts (`next-env.d.ts`, `tsconfig.tsbuildinfo`) that were in `building/`. Canonical versions live at project root. `building/src/` is empty — do not use.
 - `Agents/archive/` — superseded agent files (`ALMA.md`, `Alma-CEO-Agent.html`). Current versions: `ALMA-v3.md`, `Alma-CEO-Agent-v2.html`
+- `archive/public/` — unused Next.js starter icons (`file.svg`, `globe.svg`, `next.svg`, `vercel.svg`, `window.svg`), moved from `public/` 2026-12-23
+- `legal/archive/SignaturePrivacyNotice.tsx` — unused copy, moved from `legal/` 2026-12-23. The live one is `src/components/legal/SignaturePrivacyNotice.tsx`
 - `Agents/paperclip/` — Paperclip agentic project files (`package.json`, `node_modules`, etc.)
 
 @AGENTS.md

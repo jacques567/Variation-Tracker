@@ -1,5 +1,11 @@
 import { createServiceRoleClient } from './supabase/server'
 
+// Cleanup covers every key in the table, so it must keep rows longer than the
+// longest window any caller uses (1 hour today). Deleting by the current
+// caller's window let any 1-minute check wipe the history behind the hourly
+// signup and confirmation-email limits.
+const RETENTION_MS = 24 * 60 * 60 * 1000
+
 export async function checkRateLimit(key: string, maxRequests: number, windowMs: number): Promise<boolean> {
   const supabase = await createServiceRoleClient()
   const now = new Date()
@@ -35,7 +41,7 @@ export async function checkRateLimit(key: string, maxRequests: number, windowMs:
   void (supabase as any)
     .from('rate_limit_attempts')
     .delete()
-    .lt('attempted_at', windowStart.toISOString())
+    .lt('attempted_at', new Date(now.getTime() - RETENTION_MS).toISOString())
     .then(() => {})
     .catch((err: Error) => console.error('Rate limit cleanup failed:', err))
 

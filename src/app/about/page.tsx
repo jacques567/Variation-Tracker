@@ -188,7 +188,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <main className="max-w-3xl mx-auto px-4 py-12 sm:px-6">
+      <div className="max-w-3xl mx-auto px-4 py-12 sm:px-6">
         <h2 className="text-2xl font-semibold mb-6" style={{ color: '#0F1720' }}>
           How VarTracker works
         </h2>
@@ -251,7 +251,7 @@ export default function AboutPage() {
           </Link>
           <p className="text-sm mt-3 text-gray-600">No card needed. Cancel any time.</p>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

@@ -148,6 +148,8 @@ so the token was already unused dead weight in that request.
   `/forgot-password` were still directly reachable there even with no
   paywall to hit. `(auth)/layout.tsx` now redirects to `/` whenever
   `!isBetaMode()`, so those routes are only live on the beta deployment.
+  *(Updated 2026-12-23: the check is now `!isAppOpen()` in `src/lib/launch.ts`,
+  so setting `APP_LAUNCHED=true` opens these routes on the live site.)*
 
 **Negative / accepted trade-offs**
 - Logic is duplicated across three layers (proxy, layout, RLS/RPC) by

@@ -1,0 +1,13 @@
+-- No behind-the-scenes edits to a variation (code review of PR #192).
+--
+-- 20261222120000 still let a contractor change description, cost, date and
+-- photo_url on an unsigned variation through the public API. A client could
+-- have the signing page open for work A while the row was changed to work B,
+-- then sign for B.
+--
+-- The app has no "edit variation" screen: a wrong one is cancelled and
+-- recreated, which makes a new id and link, so the old page can't sign it.
+-- Contractors therefore need no UPDATE at all. Revoking the table privilege
+-- also removes the column grants. sign_variation() and the cron run as
+-- service_role and are unaffected.
+REVOKE UPDATE ON public.variations FROM authenticated;

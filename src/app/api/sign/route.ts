@@ -8,6 +8,7 @@ import { logSecurityEvent } from '@/lib/security-event-logger'
 
 const MAX_SIGNATURE_DATA_LENGTH = 1_000_000
 const MAX_CLIENT_NAME_LENGTH = 255
+const EMAIL_FAILED_WARNING = "We couldn't send your confirmation email. Please ask your contractor for a copy."
 
 function errorResponse(err: unknown) {
   if (err instanceof Error && 'statusCode' in err && typeof err.statusCode === 'number') {
@@ -173,13 +174,13 @@ export async function POST(request: NextRequest) {
       job = (details?.job ?? null) as unknown as SignedJob | null
     } catch (fetchError) {
       console.error('[sign] failed to load variation details for notifications:', fetchError)
-      emailWarning = 'Confirmation email could not be sent. The contractor has been notified.'
+      emailWarning = EMAIL_FAILED_WARNING
     }
 
     // 1. Confirmation to the client who just signed.
     try {
       if (variationDetails && job?.client_email) {
-        await sendSignatureConfirmation({
+        const sent = await sendSignatureConfirmation({
           clientEmail: job.client_email,
           clientName: clientName.trim(),
           jobName: job.job_name,
@@ -188,6 +189,9 @@ export async function POST(request: NextRequest) {
           cost: variationDetails.cost,
           signedAt,
         })
+        if (!sent) {
+          emailWarning = EMAIL_FAILED_WARNING
+        }
       } else if (!emailWarning) {
         // Guarded so a failed details fetch keeps its own, accurate message rather
         // than being relabelled as "no client email on file".
@@ -195,11 +199,10 @@ export async function POST(request: NextRequest) {
       }
     } catch (emailError) {
       console.error('Signature confirmation email failed:', emailError)
-      emailWarning = 'Confirmation email could not be sent. The contractor has been notified.'
+      emailWarning = EMAIL_FAILED_WARNING
     }
 
-    // 2. Notification to the contractor that their variation was signed. This is
-    // what makes the warning above's "the contractor has been notified" true.
+    // 2. Notification to the contractor that their variation was signed.
     // signed_notice_sent_at is only stamped on a confirmed send — if this fails,
     // the row stays null and the daily cron picks it up (see 020 migration).
     try {

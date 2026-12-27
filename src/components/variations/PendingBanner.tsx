@@ -9,11 +9,12 @@ import { formatCurrency } from '@/lib/utils'
  */
 export default function PendingBanner({ pendingTotal }: { pendingTotal: number }) {
   // Keep the last non-zero amount so the text doesn't flash "£0.00" while the
-  // banner is animating out.
+  // banner is animating out. Checked against 0, not > 0: a pending discount
+  // variation makes the sum negative, and it still needs the banner.
   const [lastAmount, setLastAmount] = useState(pendingTotal)
-  if (pendingTotal > 0 && pendingTotal !== lastAmount) setLastAmount(pendingTotal)
+  if (pendingTotal !== 0 && pendingTotal !== lastAmount) setLastAmount(pendingTotal)
 
-  const open = pendingTotal > 0
+  const open = pendingTotal !== 0
 
   return (
     <div

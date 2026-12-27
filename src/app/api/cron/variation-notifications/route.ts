@@ -3,7 +3,8 @@ import { createClient } from '@supabase/supabase-js'
 import { sendVariationExpiryReminder, sendVariationExpiredNotice, sendVariationSignedNotice } from '@/lib/email'
 
 const REMINDER_WINDOW_DAYS = 2
-const SIGNED_NOTICE_LOOKBACK_DAYS = 14
+// Failed sends are retried daily, but only for this long after the event.
+const RETRY_LOOKBACK_DAYS = 14
 
 type VariationRow = {
   id: string
@@ -37,7 +38,8 @@ type SignedVariationRow = {
  */
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get('authorization')
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  // Without the first check, an unset secret would accept "Bearer undefined".
+  if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
@@ -48,6 +50,7 @@ export async function GET(request: NextRequest) {
 
   const now = new Date()
   const reminderCutoff = new Date(now.getTime() + REMINDER_WINDOW_DAYS * 24 * 60 * 60 * 1000)
+  const retryLookback = new Date(now.getTime() - RETRY_LOOKBACK_DAYS * 24 * 60 * 60 * 1000)
 
   let remindersSent = 0
   let noticesSent = 0
@@ -69,7 +72,7 @@ export async function GET(request: NextRequest) {
     const contractorEmail = variation.job?.contractor?.email
     if (!contractorEmail || !variation.job) continue
 
-    await sendVariationExpiryReminder({
+    const sent = await sendVariationExpiryReminder({
       contractorEmail,
       jobName: variation.job.job_name,
       address: variation.job.address,
@@ -77,6 +80,9 @@ export async function GET(request: NextRequest) {
       cost: variation.cost,
       expiresAt: variation.signature_token_expires_at,
     })
+
+    // Not stamped, so tomorrow's run tries again.
+    if (!sent) continue
 
     await supabase
       .from('variations')
@@ -92,6 +98,7 @@ export async function GET(request: NextRequest) {
     .eq('status', 'draft')
     .is('expiry_notice_sent_at', null)
     .lte('signature_token_expires_at', now.toISOString())
+    .gte('signature_token_expires_at', retryLookback.toISOString())
 
   if (noticeError) {
     console.error('[cron:variation-notifications] failed to query expired candidates:', noticeError.message)
@@ -101,7 +108,7 @@ export async function GET(request: NextRequest) {
     const contractorEmail = variation.job?.contractor?.email
     if (!contractorEmail || !variation.job) continue
 
-    await sendVariationExpiredNotice({
+    const sent = await sendVariationExpiredNotice({
       contractorEmail,
       jobName: variation.job.job_name,
       address: variation.job.address,
@@ -109,6 +116,9 @@ export async function GET(request: NextRequest) {
       cost: variation.cost,
       expiresAt: variation.signature_token_expires_at,
     })
+
+    // Not stamped, so tomorrow's run tries again.
+    if (!sent) continue
 
     await supabase
       .from('variations')
@@ -125,8 +135,6 @@ export async function GET(request: NextRequest) {
   //
   // Bounded to recent signatures: if signed_notice_sent_at were ever cleared in
   // bulk, an unbounded query would email contractors about their entire history.
-  const signedLookback = new Date(now.getTime() - SIGNED_NOTICE_LOOKBACK_DAYS * 24 * 60 * 60 * 1000)
-
   const { data: missedSignedNotices, error: signedError } = await supabase
     .from('variations')
     // !inner so the signed_at filter constrains the variations themselves rather
@@ -135,7 +143,7 @@ export async function GET(request: NextRequest) {
     .select('id, description, cost, job_id, signature:signatures!inner(client_name, signed_at), job:jobs(job_name, address, contractor:contractors(email))')
     .eq('status', 'signed')
     .is('signed_notice_sent_at', null)
-    .gte('signatures.signed_at', signedLookback.toISOString())
+    .gte('signatures.signed_at', retryLookback.toISOString())
 
   if (signedError) {
     console.error('[cron:variation-notifications] failed to query missed signed notices:', signedError.message)

@@ -4,13 +4,13 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Link2, Share2, Check, ChevronUp, CheckCircle2, X } from 'lucide-react'
 import { formatCurrency, formatDate } from '@/lib/utils'
+import { fetchCsrfToken } from '@/lib/csrf-client'
 import { createClient } from '@/lib/supabase/client'
 import SignatureRecord from './SignatureRecord'
 import type { Variation, Signature } from '@/types'
 
 interface Props {
   variation: Variation & { signature: Signature | null }
-  jobId: string
   jobName: string
   clientName: string
   companyName: string | null
@@ -25,7 +25,7 @@ const statusStyles: Record<string, string> = {
   signed: 'bg-green-50 text-green-700',
 }
 
-export default function VariationRow({ variation, jobId, jobName, clientName, companyName, address }: Props) {
+export default function VariationRow({ variation, jobName, clientName, companyName, address }: Props) {
   const [copied, setCopied] = useState<'link' | null>(null)
   const [shared, setShared] = useState(false)
   const [canNativeShare, setCanNativeShare] = useState(false)
@@ -64,14 +64,7 @@ export default function VariationRow({ variation, jobId, jobName, clientName, co
   // a precondition of sharing.
   async function recordDelivery(channel: DeliveryChannel, to?: string) {
     try {
-      let csrfToken = sessionStorage.getItem('csrfToken')
-      if (!csrfToken) {
-        const res = await fetch('/api/csrf-token')
-        csrfToken = (await res.json()).csrfToken
-        if (csrfToken) sessionStorage.setItem('csrfToken', csrfToken)
-      }
-      if (!csrfToken) return false
-
+      const csrfToken = await fetchCsrfToken()
       const res = await fetch(`/api/variations/${variation.id}/deliveries`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

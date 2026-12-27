@@ -69,7 +69,7 @@ export default async function DashboardLayout({
         {!betaMode && <SubscriptionGate isValid={isValid} />}
         <NavBar contractor={contractor} hasSubscription={betaMode || isValid} />
         <PaymentWarning
-          subscriptionStatus={contractor?.subscription_status ?? null}
+          subscriptionStatus={betaMode ? null : contractor?.subscription_status ?? null}
           daysRemaining={graceDaysRemaining}
         />
         <TrialExpiryBanner daysRemaining={trialDaysRemaining} />

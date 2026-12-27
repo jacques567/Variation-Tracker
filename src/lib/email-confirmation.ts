@@ -36,37 +36,63 @@ export async function sendConfirmationLink(
     return 'recently_sent'
   }
 
+  const token = await createConfirmationToken({ email, password, fullName })
+  if (!token) return 'already_registered'
+
+  const link = new URL('/api/auth/callback', linkOrigin(request))
+  link.searchParams.set('type', 'signup')
+  link.searchParams.set('token_hash', token)
+  await sendEmailConfirmation({ email, link: link.toString() })
+  return 'sent'
+}
+
+/**
+ * Creates the account if needed and returns the token for its confirmation link,
+ * or null if the address already has a confirmed account.
+ * Exported so the tests can check the exact token we email.
+ */
+export async function createConfirmationToken({
+  email,
+  password,
+  fullName,
+}: {
+  email: string
+  password: string
+  fullName?: string
+}): Promise<string | null> {
   const supabase = await createServiceRoleClient()
-  const { data, error } = await supabase.auth.admin.generateLink({
-    type: 'signup',
-    email,
-    password,
-    options: fullName ? { data: { full_name: fullName } } : undefined,
-  })
+  const generateLink = () =>
+    supabase.auth.admin.generateLink({
+      type: 'signup',
+      email,
+      password,
+      options: fullName ? { data: { full_name: fullName } } : undefined,
+    })
+
+  const { data, error } = await generateLink()
   if (error) {
-    if (error.code === 'email_exists' || error.code === 'user_already_exists') return 'already_registered'
+    if (error.code === 'email_exists' || error.code === 'user_already_exists') return null
     throw error
   }
+  if (!fullName) return data.properties.hashed_token
 
   // If an unconfirmed account already existed, generateLink() keeps its OLD
   // password and name. Overwrite them: otherwise someone could sign up with
   // another person's email first, and their password would still work after the
   // real owner signed up and confirmed.
-  if (fullName) {
-    const { error: passwordError } = await supabase.auth.admin.updateUserById(data.user.id, { password })
-    if (passwordError) throw passwordError
-    const { error: nameError } = await supabase
-      .from('contractors')
-      .update({ full_name: fullName })
-      .eq('id', data.user.id)
-    if (nameError) throw new Error(nameError.message)
-  }
+  const { error: passwordError } = await supabase.auth.admin.updateUserById(data.user.id, { password })
+  if (passwordError) throw passwordError
+  const { error: nameError } = await supabase
+    .from('contractors')
+    .update({ full_name: fullName })
+    .eq('id', data.user.id)
+  if (nameError) throw new Error(nameError.message)
 
-  const link = new URL('/api/auth/callback', linkOrigin(request))
-  link.searchParams.set('type', 'signup')
-  link.searchParams.set('token_hash', data.properties.hashed_token)
-  await sendEmailConfirmation({ email, link: link.toString() })
-  return 'sent'
+  // Changing the password cancels every open link for the account, including the
+  // one just created, so the link we email has to be made after it.
+  const { data: fresh, error: freshError } = await generateLink()
+  if (freshError) throw freshError
+  return fresh.properties.hashed_token
 }
 
 // On Vercel, never build the link from the request: its Host header comes from

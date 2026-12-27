@@ -108,7 +108,10 @@ export default function SignatureForm({
       }
 
       if (data.emailWarning) {
+        // Refreshing would swap this form for the "Already signed" page and the
+        // warning would never be seen.
         setEmailWarning(data.emailWarning)
+        return
       }
 
       router.refresh()
@@ -117,6 +120,15 @@ export default function SignatureForm({
       setError('Failed to save signature. Please try again.')
       setLoading(false)
     }
+  }
+
+  if (emailWarning) {
+    return (
+      <div role="status" className="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
+        <p className="font-semibold text-gray-900">Your signature has been saved</p>
+        <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{emailWarning}</p>
+      </div>
+    )
   }
 
   return (
@@ -162,10 +174,6 @@ export default function SignatureForm({
 
       {error && (
         <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>
-      )}
-
-      {emailWarning && (
-        <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{emailWarning}</p>
       )}
 
       <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">

@@ -86,7 +86,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
         </div>
       </div>
 
-      {pendingTotal > 0 && (
+      {pendingTotal !== 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-6 text-sm text-amber-800">
           {formatCurrency(pendingTotal)} in variations awaiting client sign-off
         </div>

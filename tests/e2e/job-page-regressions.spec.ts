@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { adminClient, canSeedUsers, createTestUser, noSeedReason, openEmailLink } from './helpers/test-user';
 
 /**
@@ -119,12 +119,7 @@ test.describe('Job pages with data', () => {
     expect(response.status()).toBe(404);
   });
 
-  test('retrying a failed signature uses a new security token', async ({ page }) => {
-    const tokens: string[] = [];
-    await page.route('**/api/sign', (route) => {
-      tokens.push(route.request().postDataJSON().csrfToken);
-      return route.fulfill({ status: 500, json: { message: 'Simulated failure' } });
-    });
+  async function fillSignForm(page: Page) {
     await page.goto(`/sign/${signToken}`);
     await page.getByPlaceholder('John Smith').fill('Test Client');
     const canvas = page.locator('canvas').first();
@@ -134,6 +129,15 @@ test.describe('Job pages with data', () => {
     await page.mouse.down();
     await page.mouse.move(box.x + 140, box.y + 60, { steps: 8 });
     await page.mouse.up();
+  }
+
+  test('retrying a failed signature uses a new security token', async ({ page }) => {
+    const tokens: string[] = [];
+    await page.route('**/api/sign', (route) => {
+      tokens.push(route.request().postDataJSON().csrfToken);
+      return route.fulfill({ status: 500, json: { message: 'Simulated failure' } });
+    });
+    await fillSignForm(page);
 
     for (let i = 1; i <= 2; i++) {
       await page.getByRole('button', { name: 'Sign and agree' }).click();
@@ -143,5 +147,16 @@ test.describe('Job pages with data', () => {
     expect(tokens[0]).toBeTruthy();
     expect(tokens[1]).toBeTruthy();
     expect(tokens[1]).not.toBe(tokens[0]);
+  });
+
+  test('the signer is told when their confirmation email failed', async ({ page }) => {
+    await page.route('**/api/sign', (route) =>
+      route.fulfill({ json: { success: true, emailWarning: 'Simulated email warning' } })
+    );
+    await fillSignForm(page);
+    await page.getByRole('button', { name: 'Sign and agree' }).click();
+
+    await expect(page.getByText('Your signature has been saved')).toBeVisible();
+    await expect(page.getByText('Simulated email warning')).toBeVisible();
   });
 });

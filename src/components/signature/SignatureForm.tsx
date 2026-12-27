@@ -111,15 +111,15 @@ export default function SignatureForm({
       }
 
       if (data.emailWarning) {
-        // Refreshing would swap this form for the "Already signed" page and the
-        // warning would never be seen.
         setEmailWarning(data.emailWarning)
-        return
       }
 
       // No router.refresh() here: the server would swap this whole component
       // for the plain "Already signed" page and the confirmation below would
       // never be seen. A later visit to the link still lands on that page.
+      // The signature is saved either way (emailWarning only means the
+      // confirmation email failed to send) — the confirmation screen always
+      // shows, with the warning folded in as a child when present.
       setSignedAs(clientName.trim())
     } catch (err) {
       console.error('Signature submission error:', err)

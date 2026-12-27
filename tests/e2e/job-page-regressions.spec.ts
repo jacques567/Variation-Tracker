@@ -156,7 +156,7 @@ test.describe('Job pages with data', () => {
     await fillSignForm(page);
     await page.getByRole('button', { name: 'Sign and agree' }).click();
 
-    await expect(page.getByText('Your signature has been saved')).toBeVisible();
+    await expect(page.getByText('Signed', { exact: true })).toBeVisible();
     await expect(page.getByText('Simulated email warning')).toBeVisible();
   });
 });

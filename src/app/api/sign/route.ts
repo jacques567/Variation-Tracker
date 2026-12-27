@@ -179,7 +179,7 @@ export async function POST(request: NextRequest) {
     // 1. Confirmation to the client who just signed.
     try {
       if (variationDetails && job?.client_email) {
-        await sendSignatureConfirmation({
+        const sent = await sendSignatureConfirmation({
           clientEmail: job.client_email,
           clientName: clientName.trim(),
           jobName: job.job_name,
@@ -188,6 +188,9 @@ export async function POST(request: NextRequest) {
           cost: variationDetails.cost,
           signedAt,
         })
+        if (!sent) {
+          emailWarning = 'Confirmation email could not be sent. The contractor has been notified.'
+        }
       } else if (!emailWarning) {
         // Guarded so a failed details fetch keeps its own, accurate message rather
         // than being relabelled as "no client email on file".

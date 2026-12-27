@@ -47,9 +47,11 @@ next-env.d.ts
 # Local task tracking (not synced to repo)
 TASKS.md
 
-# Test results and snapshots
+# Test results (the visual snapshots themselves are committed)
 test-results/
-tests/e2e/visual-regression.spec.ts-snapshots/
+
+# Supabase CLI cache
+supabase/.temp/
 
 # Stage-specific folders (local workspace only, not synced to repo)
 building/

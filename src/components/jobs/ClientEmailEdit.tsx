@@ -37,7 +37,7 @@ export default function ClientEmailEdit({ jobId, initialEmail }: { jobId: string
       })
       if (!res.ok) {
         const data = await res.json()
-        setError(data.error || 'Failed to update email')
+        setError(data.message || 'Failed to update email')
         return
       }
       setEmail(trimmed)
@@ -51,11 +51,11 @@ export default function ClientEmailEdit({ jobId, initialEmail }: { jobId: string
 
   if (!editing) {
     return (
-      <span className="flex items-center gap-1.5 group">
+      <span className="flex items-center gap-1.5">
         <span className="text-sm text-gray-600">{email}</span>
         <button
           onClick={startEdit}
-          className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 hover:text-gray-600"
+          className="text-gray-400 hover:text-gray-600 transition-colors"
           aria-label="Edit client email"
         >
           <Pencil className="w-3.5 h-3.5" />

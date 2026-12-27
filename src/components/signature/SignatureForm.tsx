@@ -3,10 +3,8 @@
 import { useRef, useState, useEffect } from 'react'
 import SignatureCanvas from 'react-signature-canvas'
 import { useRouter } from 'next/navigation'
-
-function formatCurrency(pence: number): string {
-  return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(pence / 100)
-}
+import { fetchCsrfToken } from '@/lib/csrf-client'
+import { formatCurrency } from '@/lib/utils'
 
 function buildDeclaration(name: string, cost: number): string {
   const who = name.trim() ? ` I ${name.trim()}` : ''
@@ -28,36 +26,12 @@ export default function SignatureForm({
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [isEmpty, setIsEmpty] = useState(true)
-  const [csrfToken, setCsrfToken] = useState<string | null>(null)
   const [emailWarning, setEmailWarning] = useState<string | null>(null)
 
   // Single source of truth for the consent wording. The exact string shown on
   // screen is the exact string stored against the signature — deriving both
   // from here means the displayed and recorded declarations cannot drift apart.
   const declarationText = buildDeclaration(clientName, cost)
-
-  useEffect(() => {
-    async function fetchCsrfToken() {
-      const cached = typeof window !== 'undefined' ? sessionStorage.getItem('csrfToken') : null
-      if (cached) {
-        setCsrfToken(cached)
-        return
-      }
-
-      try {
-        const res = await fetch('/api/csrf-token')
-        const data = await res.json()
-        if (typeof window !== 'undefined') {
-          sessionStorage.setItem('csrfToken', data.csrfToken)
-        }
-        setCsrfToken(data.csrfToken)
-      } catch (err) {
-        console.error('Failed to fetch CSRF token:', err)
-        setError('Failed to load security token. Please refresh the page.')
-      }
-    }
-    fetchCsrfToken()
-  }, [])
 
   function clearSignature() {
     sigRef.current?.clear()
@@ -105,13 +79,13 @@ export default function SignatureForm({
     e.preventDefault()
     if (!clientName.trim()) { setError('Please enter your name'); return }
     if (sigRef.current?.isEmpty()) { setError('Please sign before submitting'); return }
-    if (!csrfToken) { setError('Security token missing. Please refresh and try again.'); return }
     setError(null)
     setLoading(true)
 
     const signatureData = sigRef.current!.toDataURL('image/png')
 
     try {
+      const csrfToken = await fetchCsrfToken()
       const res = await fetch('/api/sign', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -200,7 +174,7 @@ export default function SignatureForm({
 
       <button
         type="submit"
-        disabled={loading || !csrfToken || isEmpty}
+        disabled={loading || isEmpty}
         className="w-full bg-blue-600 text-white rounded-lg px-4 py-3 text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors"
       >
         {loading ? 'Submitting...' : 'Sign and agree'}

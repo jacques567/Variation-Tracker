@@ -41,7 +41,6 @@ interface EventItem {
 
 export default function ContractorDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter()
-  const [contractorId, setContractorId] = useState<string>('')
   const [contractor, setContractor] = useState<ContractorDetail | null>(null)
   const [jobs, setJobs] = useState<JobWithVariations[]>([])
   const [loading, setLoading] = useState(true)
@@ -92,7 +91,6 @@ export default function ContractorDetailPage({ params }: { params: Promise<{ id:
 
   useEffect(() => {
     params.then(p => {
-      setContractorId(p.id)
       loadData(p.id)
     })
   }, [params])

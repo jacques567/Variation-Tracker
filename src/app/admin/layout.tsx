@@ -46,9 +46,9 @@ export default async function AdminLayout({
           <ExitAdminButton />
         </div>
       </header>
-      <main className="flex-1 max-w-6xl mx-auto px-4 py-8 w-full">
+      <div className="flex-1 max-w-6xl mx-auto px-4 py-8 w-full">
         {children}
-      </main>
+      </div>
     </div>
   )
 }

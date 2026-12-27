@@ -3,18 +3,19 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import LaunchVideo from '@/components/ui/LaunchVideo'
 import { isAppOpen } from '@/lib/launch'
+import { isBetaMode } from '@/lib/subscription-evaluation'
 
 const description =
   'VarTracker helps contractors log change orders, notify clients, and collect electronic sign-offs — all in one place. Built for electricians, plumbers, builders, and anyone managing construction jobs.'
 
 function LandingPage({ open }: { open: boolean }) {
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center px-4 py-6" style={{ backgroundColor: '#0d1b2a' }}>
+    <div className="min-h-screen flex flex-col items-center justify-center px-4 py-6" style={{ backgroundColor: '#0d1b2a' }}>
       <div className="flex flex-col items-center text-center max-w-3xl w-full gap-6">
         <LaunchVideo />
         {open ? <LaunchedCopy /> : <ComingSoonCopy />}
       </div>
-    </main>
+    </div>
   )
 }
 
@@ -63,9 +64,7 @@ function LaunchedCopy() {
 }
 
 export default async function RootPage() {
-  const isBeta = process.env.NEXT_PUBLIC_BETA_MODE === 'true'
-
-  if (isBeta) {
+  if (isBetaMode()) {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
 

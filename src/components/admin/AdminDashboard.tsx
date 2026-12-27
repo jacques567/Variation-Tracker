@@ -25,7 +25,7 @@ export default function AdminDashboard({
   initialVariations,
   initialSignatures,
 }: AdminDashboardProps) {
-  const [contractors, setContractors] = useState(initialContractors)
+  const contractors = initialContractors
   const [jobs, setJobs] = useState(initialJobs)
   const [variations, setVariations] = useState(initialVariations)
   const [signatures, setSignatures] = useState(initialSignatures)

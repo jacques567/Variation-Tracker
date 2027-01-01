@@ -35,11 +35,11 @@ export const metadata = {
 const steps = [
   {
     title: 'Log the variation',
-    body: 'Add the extra work, the cost and photos from your phone while you are still on site.',
+    body: 'Add the extra work, the cost and a photo from your phone while you are still on site.',
   },
   {
     title: 'Send it to the client',
-    body: 'VarTracker emails the client a link. They open it on their phone or computer, with no app and no account.',
+    body: 'VarTracker creates a signing link. You share it by WhatsApp, text or email, and the client opens it with no app and no account.',
   },
   {
     title: 'Get it signed',
@@ -66,17 +66,22 @@ const faqs = [
   {
     question: 'How do I track variation orders on a construction job?',
     answer:
-      "Log each variation in VarTracker as it comes up — scope, cost, and photos — then send it to the client for review. VarTracker keeps a timestamped record of every variation on the job, so you always have a single source of truth instead of scattered texts and emails. Every variation stays attached to the original job, so nothing gets lost between the quote and the final invoice.",
+      "Log each variation in VarTracker as it comes up — scope, cost, and a photo — then send it to the client for review. VarTracker keeps a timestamped record of every variation on the job, so you always have a single source of truth instead of scattered texts and emails. Every variation stays attached to the original job, so nothing gets lost between the quote and the final invoice.",
   },
   {
     question: "What's the best app for construction variation tracking?",
     answer:
-      'VarTracker is built specifically for variation orders on construction and trade jobs — not general project management. It focuses on three things: logging the variation, notifying the client, and capturing their electronic sign-off, so disputes over "who approved what" don\'t happen. It runs on your phone on site, not just at a desk, since that\'s when variations actually come up.',
+      'VarTracker is built specifically for variation orders on construction and trade jobs — not general project management. It focuses on three things: logging the variation, giving you a link to send the client, and capturing their electronic sign-off, so disputes over "who approved what" don\'t happen. It runs on your phone on site, not just at a desk, since that\'s when variations actually come up.',
   },
   {
     question: 'How do I get client sign-off on a job variation?',
     answer:
-      'VarTracker sends the client a link to review the variation details and sign off electronically from their phone or computer. The signed record is timestamped and stored against the job, giving you proof of approval before you carry out the extra work. No app download or account needed on the client\'s end — they just open the link and sign.',
+      "Share the variation's signing link with your client by WhatsApp, text or email. They open it on their phone or computer, check the work and cost, and sign electronically, with no app or account needed. The link lasts 7 days. The signed record is timestamped and stored against the job, so you have proof of approval before you start.",
+  },
+  {
+    question: "Can I change a variation after I've sent it to the client?",
+    answer:
+      "No — a variation can't be edited once it's created, so the work and cost your client is reading can't change before they sign. If you spot a mistake before it's signed, cancel it, log a new one and share the new link. The old link stops working, so the client can't sign the wrong version.",
   },
   {
     question: 'Can I invoice for variations after they\'re signed off?',
@@ -86,7 +91,7 @@ const faqs = [
   {
     question: 'Can a signed variation be changed or deleted afterwards?',
     answer:
-      "No — once a client signs, VarTracker locks the variation so it can't be edited or deleted, and a job holding signed variations can't be hard-deleted either; you archive it instead. Signed variations are kept as a contractual record for up to six years, so if a dispute comes up, the approved wording and signature are still there.",
+      "No — once a client signs, VarTracker locks the variation so it can't be edited or deleted, and its job can't be deleted either. To correct something, log a new variation and get that signed too. Signed variations are kept as a contractual record for up to six years, so the approved wording and signature are there if a dispute comes up.",
   },
   {
     question: 'Is an electronic sign-off valid evidence in the UK?',

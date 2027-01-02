@@ -19,6 +19,10 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  -- sign_variation() locks the variation row. Taking the same lock makes this
+  -- wait for a signature in progress, so the check below can't miss it.
+  PERFORM 1 FROM public.variations WHERE job_id = OLD.id FOR UPDATE;
+
   IF EXISTS (
     SELECT 1 FROM public.variations
     WHERE job_id = OLD.id AND status = 'signed'

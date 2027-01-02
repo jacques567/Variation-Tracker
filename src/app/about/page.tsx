@@ -21,11 +21,11 @@ export const metadata = {
   alternates: { canonical: '/about' },
   title: 'VarTracker — Variation Order Tracking App for UK Contractors',
   description:
-    'VarTracker is a variation order tracking app for UK contractors. Log extra work on site, send it to the client for electronic sign-off, and export an invoice with every signed variation. £15/month after a 7-day free trial.',
+    'VarTracker is a variation order tracking app for UK contractors. Log extra work on site, send it to the client for electronic sign-off, and export a statement of account with every signed variation. £15/month after a 7-day free trial.',
   openGraph: {
     title: 'VarTracker — Variation Order Tracking App for UK Contractors',
     description:
-      'Log variations on site, get client sign-off by link, and export an invoice that includes every signed variation.',
+      'Log variations on site, get client sign-off by link, and export a statement of account that includes every signed variation.',
     url: `${appUrl}/about`,
     siteName: 'VarTracker',
     type: 'website',
@@ -46,8 +46,8 @@ const steps = [
     body: 'The client signs electronically. The name, time and signature are stored against the job before you start the work.',
   },
   {
-    title: 'Invoice it',
-    body: 'Export an invoice showing the original contract value plus every signed variation.',
+    title: 'Export the statement',
+    body: 'Export a statement of account showing the original contract value plus every signed variation, ready to send with your own invoice.',
   },
 ];
 
@@ -86,7 +86,7 @@ const faqs = [
   {
     question: 'Can I invoice for variations after they\'re signed off?',
     answer:
-      "Yes — once a variation is signed off, VarTracker rolls its cost into the job's running total, and you can export an invoice that reflects the original contract value plus every signed variation. That way nothing agreed on site gets forgotten or left off the final bill.",
+      "Yes — once a variation is signed off, VarTracker rolls its cost into the job's running total, and you can export a statement of account showing the original contract value plus every signed variation. It isn't a VAT invoice, so send it alongside your own. That way nothing agreed on site gets forgotten or left off the final bill.",
   },
   {
     question: 'Can a signed variation be changed or deleted afterwards?',
@@ -96,7 +96,7 @@ const faqs = [
   {
     question: 'Is an electronic sign-off valid evidence in the UK?',
     answer:
-      'VarTracker records the client\'s electronic signature, name, IP address and the time of signing. Under the Electronic Communications Act 2000 s.7, electronic signatures are admissible as evidence in the UK. The full record is reproduced on the exported variation PDF and invoice. VarTracker is not a law firm, so for a large or contested sum take legal advice.',
+      'VarTracker records the client\'s electronic signature, name, IP address and the time of signing. Under the Electronic Communications Act 2000 s.7, electronic signatures are admissible as evidence in the UK. The full record is reproduced on the exported variation PDF and statement of account. VarTracker is not a law firm, so for a large or contested sum take legal advice.',
   },
   {
     question: 'How much does VarTracker cost?',
@@ -118,7 +118,7 @@ const softwareSchema = {
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'Web',
   description:
-    'Variation order tracking for UK contractors: log variations, collect client electronic sign-off, and export invoices.',
+    'Variation order tracking for UK contractors: log variations, collect client electronic sign-off, and export a statement of account.',
   offers: {
     '@type': 'Offer',
     price: '15.00',
@@ -177,7 +177,7 @@ export default function AboutPage() {
           </h1>
           <p className="text-lg leading-relaxed mb-6" style={{ color: '#0F1720' }}>
             VarTracker is a variation order (change order) tracking app. You log extra work on
-            site, the client signs it off electronically from a link, and you export an invoice
+            site, the client signs it off electronically from a link, and you export a statement
             that includes every signed variation.
           </p>
           <Link

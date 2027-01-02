@@ -19,10 +19,10 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl),
   title: "VarTracker — Variation & Change Order Tracker",
-  description: "Log variations, get client sign-off, export invoices. Built for UK contractors.",
+  description: "Log variations, get client sign-off, export a statement of account. Built for UK contractors.",
   openGraph: {
     title: "VarTracker — Variation & Change Order Tracker",
-    description: "Log variations, get client sign-off, export invoices. Built for UK contractors.",
+    description: "Log variations, get client sign-off, export a statement of account. Built for UK contractors.",
     url: appUrl,
     siteName: "VarTracker",
     type: "website",
@@ -35,7 +35,7 @@ const organizationSchema = {
   name: 'VarTracker',
   url: appUrl,
   logo: `${appUrl}/VarTrackerLogo3Trans.png`,
-  description: 'Log variations, get client sign-off, export invoices. Built for UK contractors.',
+  description: 'Log variations, get client sign-off, export a statement of account. Built for UK contractors.',
 };
 
 export const viewport: Viewport = {

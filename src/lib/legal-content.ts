@@ -43,11 +43,11 @@ type CookiePolicy = {
 
 export const privacyPolicy: Policy = {
   title: "Privacy Policy",
-  lastUpdated: LAST_UPDATED,
+  lastUpdated: "January 2027",
   sections: [
     {
       heading: "Who we are",
-      body: `${COMPANY_NAME} is a web application built for UK contractors and small construction businesses to log variations, obtain client sign-off, and export invoices. We are the data controller for the personal data you provide when using this service. If you have any questions about how we handle your data, contact us at ${COMPANY_EMAIL}.`,
+      body: `${COMPANY_NAME} is a web application built for UK contractors and small construction businesses to log variations, obtain client sign-off, and export statements of account. We are the data controller for the personal data you provide when using this service. If you have any questions about how we handle your data, contact us at ${COMPANY_EMAIL}.`,
     },
     {
       heading: "What data we collect",

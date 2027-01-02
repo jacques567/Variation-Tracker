@@ -20,7 +20,7 @@ VarTracker's goal is simple: **no variation goes unbilled.**
 - **Variations:** record extra work or cost changes as they come up, on a phone, on site. Group them by category.
 - **Client sign-off:** send the client a shareable link. They review the variation and sign on screen, no account needed.
 - **Email confirmations:** the client and contractor get an email when a variation is signed, and reminders before an unsigned one expires.
-- **PDFs:** export a signed variation, or an invoice for the job's agreed total including every signed variation.
+- **PDFs:** export a signed variation, or a statement of account with the job's agreed total and every signed variation (not a VAT invoice).
 - **Subscriptions:** a free trial at sign-up, then a monthly subscription through Stripe.
 - **Admin dashboard:** an overview of contractor accounts for the operator.
 

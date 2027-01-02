@@ -101,6 +101,9 @@ test('a contractor cannot change a variation after creating it', async () => {
   }
 })
 
+test('job details can be corrected before anything is signed', () =>
+  contractor(`UPDATE jobs SET original_value = 200, client_name = 'Pat Smith' WHERE id = '${JOB}'`))
+
 test('signing still works, and a signed variation cannot be deleted', async () => {
   await as('service_role', `SELECT sign_variation('${VARIATION}', 'Pat', 'data:image/png;base64,x', null, 'cost of £4,000.00', 'UA')`)
   await contractor(`DELETE FROM variations WHERE id = '${VARIATION}'`)
@@ -108,6 +111,20 @@ test('signing still works, and a signed variation cannot be deleted', async () =
     `SELECT v.status, s.client_name FROM variations v JOIN signatures s ON s.variation_id = v.id WHERE v.id = '${VARIATION}'`
   )
   assert.deepEqual(rows, [{ status: 'signed', client_name: 'Pat' }])
+})
+
+test('job details are locked once a variation is signed', async () => {
+  for (const change of [
+    'original_value = 1', "job_name = 'x'", "client_name = 'x'", "address = 'x'", "created_at = '2020-01-01'",
+  ]) {
+    for (const role of ['authenticated', 'service_role']) {
+      await assert.rejects(as(role, `UPDATE jobs SET ${change} WHERE id = '${JOB}'`), /after a variation is signed/)
+    }
+  }
+  const { affectedRows } = await contractor(
+    `UPDATE jobs SET client_email = 'new@example.test', client_phone = '1', category = 'x', status = 'archived' WHERE id = '${JOB}'`
+  )
+  assert.equal(affectedRows, 1)
 })
 
 test('an unsigned variation can still be cancelled', async () => {

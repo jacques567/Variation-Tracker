@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Poppins } from 'next/font/google';
 import { appUrl } from '@/lib/app-url';
+import { isAppOpen } from '@/lib/launch';
 
 const poppins = Poppins({
   subsets: ['latin'],
@@ -139,17 +140,44 @@ const faqSchema = {
   })),
 };
 
+// Before launch /register redirects to the coming-soon page, so a trial button
+// would send people in a circle. Say it isn't open yet instead.
+function TrialCta({ note }: { note: string }) {
+  if (!isAppOpen()) {
+    return (
+      <p className="text-base font-medium" style={{ color: '#0F1720' }}>
+        VarTracker is launching soon. Sign-ups aren&apos;t open yet.
+      </p>
+    );
+  }
+
+  return (
+    <>
+      <Link
+        href="/register"
+        className="inline-block rounded-lg px-5 py-3 text-base font-medium text-white"
+        style={{ backgroundColor: '#0057B8' }}
+      >
+        Start your 7-day free trial
+      </Link>
+      <p className="text-sm mt-3" style={{ color: '#4B5563' }}>
+        {note}
+      </p>
+    </>
+  );
+}
+
 export default function AboutPage() {
   return (
     <div className={`${poppins.className} min-h-screen`} style={{ backgroundColor: '#E6EAF0' }}>
       <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       <script type="application/ld+json">{JSON.stringify(softwareSchema)}</script>
 
-      <header className="bg-white border-b border-gray-200">
-        <div className="max-w-3xl mx-auto px-4 py-4 sm:px-6">
+      <header className="sticky top-0 z-40 bg-white border-b border-gray-200">
+        <div className="max-w-3xl mx-auto px-4 py-1 sm:px-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-sm transition-colors"
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm hover:underline"
             style={{ color: '#0057B8' }}
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
@@ -180,16 +208,7 @@ export default function AboutPage() {
             site, the client signs it off electronically from a link, and you export a statement
             that includes every signed variation.
           </p>
-          <Link
-            href="/register"
-            className="inline-block rounded-lg px-5 py-3 text-base font-medium text-white"
-            style={{ backgroundColor: '#0057B8' }}
-          >
-            Start your 7-day free trial
-          </Link>
-          <p className="text-sm mt-3" style={{ color: '#4B5563' }}>
-            No card needed. £15/month after the trial, cancel any time.
-          </p>
+          <TrialCta note="No card needed. £15/month after the trial, cancel any time." />
         </div>
       </section>
 
@@ -247,14 +266,7 @@ export default function AboutPage() {
         </div>
 
         <div className="mt-12 text-center">
-          <Link
-            href="/register"
-            className="inline-block rounded-lg px-5 py-3 text-base font-medium text-white"
-            style={{ backgroundColor: '#0057B8' }}
-          >
-            Start your 7-day free trial
-          </Link>
-          <p className="text-sm mt-3 text-gray-600">No card needed. Cancel any time.</p>
+          <TrialCta note="No card needed. Cancel any time." />
         </div>
       </div>
     </div>

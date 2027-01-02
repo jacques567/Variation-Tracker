@@ -13,7 +13,7 @@ interface Props {
 /**
  * Audit record for a signed variation. Both parties need to be able to see
  * who signed, exactly when, and what mark they made — so the detail shown
- * here is deliberately the same set of facts that goes onto the invoice PDF.
+ * here is deliberately the same set of facts that goes onto the statement PDF.
  */
 export default function SignatureRecord({ signature, variationId }: Props) {
   const [open, setOpen] = useState(false)
@@ -118,7 +118,7 @@ export default function SignatureRecord({ signature, variationId }: Props) {
           <p className="text-[11px] leading-relaxed text-gray-500">
             Electronic signature captured by VarTracker and admissible as evidence under the
             Electronic Communications Act 2000. This record is reproduced in full on the exported
-            invoice so both parties hold the same evidence.
+            statement so both parties hold the same evidence.
           </p>
         </div>
       )}

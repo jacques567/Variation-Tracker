@@ -9,7 +9,7 @@ const features = [
   'Client e-signature via shareable link',
   'Photo proof on every variation',
   'PDF variation notices',
-  'Final invoice export with all variations',
+  'Statement of account with every signed variation',
   'Running total updated automatically',
 ]
 

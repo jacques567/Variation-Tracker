@@ -15,11 +15,13 @@ function fmtDate(d: string) {
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: UK_TIMEZONE }).format(new Date(d))
 }
 
+// Printed as a "Statement of account", not an invoice: it has no invoice number,
+// due date, VAT or payments, so calling it one could mislead the client.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function InvoicePDF({ job }: { job: any }) {
   const contractor = job.contractor
   const variations = job.variations ?? []
-  // Status alone is not proof: only charge for a variation that has a signature.
+  // Status alone is not proof: only count a variation that has a signature.
   const signedVariations = variations.filter((v: any) => v.status === 'signed' && v.signature)
   const variationsTotal = signedVariations.reduce((s: number, v: any) => s + v.cost, 0)
   const grandTotal = job.original_value + variationsTotal
@@ -31,10 +33,10 @@ export function InvoicePDF({ job }: { job: any }) {
         <View style={styles.header}>
           <View>
             <Text style={styles.brandName}>{contractor?.company_name || contractor?.full_name || 'Contractor'}</Text>
-            <Text style={styles.docTitle}>Final Invoice with Variations</Text>
+            <Text style={styles.docTitle}>Statement of account</Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
-            <Text style={{ fontSize: 9, color: colors.gray400 }}>Invoice date</Text>
+            <Text style={{ fontSize: 9, color: colors.gray400 }}>Statement date</Text>
             <Text style={{ fontSize: 10 }}>{fmtDate(new Date().toISOString())}</Text>
             <Text style={{ fontSize: 9, color: colors.gray400, marginTop: 6 }}>Job ref</Text>
             <Text style={{ fontSize: 9, fontFamily: 'Helvetica-Bold' }}>{ref(job.id)}</Text>
@@ -49,7 +51,7 @@ export function InvoicePDF({ job }: { job: any }) {
             <Text style={[styles.value, { color: colors.gray600, marginTop: 2 }]}>{job.address}</Text>
           </View>
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
-            <Text style={styles.sectionTitle}>Bill To</Text>
+            <Text style={styles.sectionTitle}>Client</Text>
             <Text style={styles.value}>{job.client_name}</Text>
             <Text style={[styles.value, { color: colors.gray600, marginTop: 2 }]}>{job.client_email}</Text>
             {job.client_phone && (
@@ -67,7 +69,12 @@ export function InvoicePDF({ job }: { job: any }) {
 
         {/* Original contract */}
         <View style={styles.tableRow}>
-          <Text style={[styles.colDescription, { fontSize: 10 }]}>Original contract value</Text>
+          <View style={styles.colDescription}>
+            <Text style={{ fontSize: 10 }}>Original contract value</Text>
+            <Text style={{ fontSize: 8, color: colors.gray400, marginTop: 2 }}>
+              Entered by the contractor. Date shown is when the job was added to VarTracker.
+            </Text>
+          </View>
           <Text style={[styles.colDate, { fontSize: 10, color: colors.gray600 }]}>{fmtDate(job.created_at)}</Text>
           <Text style={[styles.colAmount, { fontSize: 10, fontFamily: 'Helvetica-Bold' }]}>{fmt(job.original_value)}</Text>
         </View>
@@ -96,7 +103,7 @@ export function InvoicePDF({ job }: { job: any }) {
         <View style={[styles.row, { marginTop: 16 }]}>
           <View style={{ flex: 1 }} />
           <View style={styles.totalBox}>
-            <Text style={styles.totalLabel}>Total Due</Text>
+            <Text style={styles.totalLabel}>Agreed total to date</Text>
             <Text style={styles.totalAmount}>{fmt(grandTotal)}</Text>
             {variationsTotal !== 0 && (
               <Text style={{ fontSize: 8, color: '#BFDBFE', marginTop: 4 }}>
@@ -106,12 +113,17 @@ export function InvoicePDF({ job }: { job: any }) {
           </View>
         </View>
 
-        {/* Signature record — the evidence behind every variation charged above */}
+        <Text style={{ fontSize: 9, color: colors.gray600, marginTop: 16 }}>
+          This is not a VAT invoice. It doesn&apos;t show VAT or any payments already made, so the
+          total is not the balance owed. Only variations signed by the client are included.
+        </Text>
+
+        {/* Signature record — the evidence behind every variation listed above */}
         {signedVariations.length > 0 && (
           <View break>
             <Text style={[styles.sectionTitle, { fontSize: 10, marginBottom: 2 }]}>Signature Record</Text>
             <Text style={{ fontSize: 9, color: colors.gray600, marginBottom: 12 }}>
-              Each variation charged on this invoice was approved electronically by the client.
+              Each variation listed on this statement was approved electronically by the client.
               The signature, signatory name and timestamp captured at the point of approval are
               reproduced below.
             </Text>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Download, FileText } from 'lucide-react'
 
 export default function ExportInvoiceButton({ jobId, jobName }: { jobId: string; jobName: string }) {
-  const filename = `invoice-${jobName.slice(0, 20)}.pdf`
+  const filename = `statement-${jobName.slice(0, 20)}.pdf`
   const [toastVisible, setToastVisible] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
@@ -27,7 +27,7 @@ export default function ExportInvoiceButton({ jobId, jobName }: { jobId: string;
         className="flex items-center gap-1.5 text-sm border border-vt-border text-vt-dark rounded-[10px] px-3 py-2 hover:bg-gray-50 transition-colors"
       >
         <Download className="w-4 h-4" />
-        Export invoice
+        Export statement
       </a>
       {toastVisible && (
         <div className="fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 pointer-events-none">

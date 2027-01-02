@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Poppins } from 'next/font/google';
 import { appUrl } from '@/lib/app-url';
+import { isAppOpen } from '@/lib/launch';
 
 const poppins = Poppins({
   subsets: ['latin'],
@@ -21,11 +22,11 @@ export const metadata = {
   alternates: { canonical: '/about' },
   title: 'VarTracker — Variation Order Tracking App for UK Contractors',
   description:
-    'VarTracker is a variation order tracking app for UK contractors. Log extra work on site, send it to the client for electronic sign-off, and export an invoice with every signed variation. £15/month after a 7-day free trial.',
+    'VarTracker is a variation order tracking app for UK contractors. Log extra work on site, send it to the client for electronic sign-off, and export a statement of account with every signed variation. £15/month after a 7-day free trial.',
   openGraph: {
     title: 'VarTracker — Variation Order Tracking App for UK Contractors',
     description:
-      'Log variations on site, get client sign-off by link, and export an invoice that includes every signed variation.',
+      'Log variations on site, get client sign-off by link, and export a statement of account that includes every signed variation.',
     url: `${appUrl}/about`,
     siteName: 'VarTracker',
     type: 'website',
@@ -35,19 +36,19 @@ export const metadata = {
 const steps = [
   {
     title: 'Log the variation',
-    body: 'Add the extra work, the cost and photos from your phone while you are still on site.',
+    body: 'Add the extra work, the cost and a photo from your phone while you are still on site.',
   },
   {
     title: 'Send it to the client',
-    body: 'VarTracker emails the client a link. They open it on their phone or computer, with no app and no account.',
+    body: 'VarTracker creates a signing link. You share it by WhatsApp, text or email, and the client opens it with no app and no account.',
   },
   {
     title: 'Get it signed',
     body: 'The client signs electronically. The name, time and signature are stored against the job before you start the work.',
   },
   {
-    title: 'Invoice it',
-    body: 'Export an invoice showing the original contract value plus every signed variation.',
+    title: 'Export the statement',
+    body: 'Export a statement of account showing the original contract value plus every signed variation, ready to send with your own invoice.',
   },
 ];
 
@@ -66,32 +67,37 @@ const faqs = [
   {
     question: 'How do I track variation orders on a construction job?',
     answer:
-      "Log each variation in VarTracker as it comes up — scope, cost, and photos — then send it to the client for review. VarTracker keeps a timestamped record of every variation on the job, so you always have a single source of truth instead of scattered texts and emails. Every variation stays attached to the original job, so nothing gets lost between the quote and the final invoice.",
+      "Log each variation in VarTracker as it comes up — scope, cost, and a photo — then send it to the client for review. VarTracker keeps a timestamped record of every variation on the job, so you always have a single source of truth instead of scattered texts and emails. Every variation stays attached to the original job, so nothing gets lost between the quote and the final invoice.",
   },
   {
     question: "What's the best app for construction variation tracking?",
     answer:
-      'VarTracker is built specifically for variation orders on construction and trade jobs — not general project management. It focuses on three things: logging the variation, notifying the client, and capturing their electronic sign-off, so disputes over "who approved what" don\'t happen. It runs on your phone on site, not just at a desk, since that\'s when variations actually come up.',
+      'VarTracker is built specifically for variation orders on construction and trade jobs — not general project management. It focuses on three things: logging the variation, giving you a link to send the client, and capturing their electronic sign-off, so disputes over "who approved what" don\'t happen. It runs on your phone on site, not just at a desk, since that\'s when variations actually come up.',
   },
   {
     question: 'How do I get client sign-off on a job variation?',
     answer:
-      'VarTracker sends the client a link to review the variation details and sign off electronically from their phone or computer. The signed record is timestamped and stored against the job, giving you proof of approval before you carry out the extra work. No app download or account needed on the client\'s end — they just open the link and sign.',
+      "Share the variation's signing link with your client by WhatsApp, text or email. They open it on their phone or computer, check the work and cost, and sign electronically, with no app or account needed. The link lasts 7 days. The signed record is timestamped and stored against the job, so you have proof of approval before you start.",
+  },
+  {
+    question: "Can I change a variation after I've sent it to the client?",
+    answer:
+      "No — a variation can't be edited once it's created, so the work and cost your client is reading can't change before they sign. If you spot a mistake before it's signed, cancel it, log a new one and share the new link. The old link stops working, so the client can't sign the wrong version.",
   },
   {
     question: 'Can I invoice for variations after they\'re signed off?',
     answer:
-      "Yes — once a variation is signed off, VarTracker rolls its cost into the job's running total, and you can export an invoice that reflects the original contract value plus every signed variation. That way nothing agreed on site gets forgotten or left off the final bill.",
+      "Yes — once a variation is signed off, VarTracker rolls its cost into the job's running total, and you can export a statement of account showing the original contract value plus every signed variation. It isn't a VAT invoice, so send it alongside your own. That way nothing agreed on site gets forgotten or left off the final bill.",
   },
   {
     question: 'Can a signed variation be changed or deleted afterwards?',
     answer:
-      "No — once a client signs, VarTracker locks the variation so it can't be edited or deleted, and a job holding signed variations can't be hard-deleted either; you archive it instead. Signed variations are kept as a contractual record for up to six years, so if a dispute comes up, the approved wording and signature are still there.",
+      "No — once a client signs, VarTracker locks the variation so it can't be edited or deleted, and its job can't be deleted either. To correct something, log a new variation and get that signed too. Signed variations are kept as a contractual record for up to six years, so the approved wording and signature are there if a dispute comes up.",
   },
   {
     question: 'Is an electronic sign-off valid evidence in the UK?',
     answer:
-      'VarTracker records the client\'s electronic signature, name, IP address and the time of signing. Under the Electronic Communications Act 2000 s.7, electronic signatures are admissible as evidence in the UK. The full record is reproduced on the exported variation PDF and invoice. VarTracker is not a law firm, so for a large or contested sum take legal advice.',
+      'VarTracker records the client\'s electronic signature, name, IP address and the time of signing. Under the Electronic Communications Act 2000 s.7, electronic signatures are admissible as evidence in the UK. The full record is reproduced on the exported variation PDF and statement of account. VarTracker is not a law firm, so for a large or contested sum take legal advice.',
   },
   {
     question: 'How much does VarTracker cost?',
@@ -113,7 +119,7 @@ const softwareSchema = {
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'Web',
   description:
-    'Variation order tracking for UK contractors: log variations, collect client electronic sign-off, and export invoices.',
+    'Variation order tracking for UK contractors: log variations, collect client electronic sign-off, and export a statement of account.',
   offers: {
     '@type': 'Offer',
     price: '15.00',
@@ -134,17 +140,44 @@ const faqSchema = {
   })),
 };
 
+// Before launch /register redirects to the coming-soon page, so a trial button
+// would send people in a circle. Say it isn't open yet instead.
+function TrialCta({ note }: { note: string }) {
+  if (!isAppOpen()) {
+    return (
+      <p className="text-base font-medium" style={{ color: '#0F1720' }}>
+        VarTracker is launching soon. Sign-ups aren&apos;t open yet.
+      </p>
+    );
+  }
+
+  return (
+    <>
+      <Link
+        href="/register"
+        className="inline-block rounded-lg px-5 py-3 text-base font-medium text-white"
+        style={{ backgroundColor: '#0057B8' }}
+      >
+        Start your 7-day free trial
+      </Link>
+      <p className="text-sm mt-3" style={{ color: '#4B5563' }}>
+        {note}
+      </p>
+    </>
+  );
+}
+
 export default function AboutPage() {
   return (
     <div className={`${poppins.className} min-h-screen`} style={{ backgroundColor: '#E6EAF0' }}>
       <script type="application/ld+json">{JSON.stringify(faqSchema)}</script>
       <script type="application/ld+json">{JSON.stringify(softwareSchema)}</script>
 
-      <header className="bg-white border-b border-gray-200">
-        <div className="max-w-3xl mx-auto px-4 py-4 sm:px-6">
+      <header className="sticky top-0 z-40 bg-white border-b border-gray-200">
+        <div className="max-w-3xl mx-auto px-4 py-1 sm:px-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-sm transition-colors"
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm hover:underline"
             style={{ color: '#0057B8' }}
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
@@ -172,19 +205,10 @@ export default function AboutPage() {
           </h1>
           <p className="text-lg leading-relaxed mb-6" style={{ color: '#0F1720' }}>
             VarTracker is a variation order (change order) tracking app. You log extra work on
-            site, the client signs it off electronically from a link, and you export an invoice
+            site, the client signs it off electronically from a link, and you export a statement
             that includes every signed variation.
           </p>
-          <Link
-            href="/register"
-            className="inline-block rounded-lg px-5 py-3 text-base font-medium text-white"
-            style={{ backgroundColor: '#0057B8' }}
-          >
-            Start your 7-day free trial
-          </Link>
-          <p className="text-sm mt-3" style={{ color: '#4B5563' }}>
-            No card needed. £15/month after the trial, cancel any time.
-          </p>
+          <TrialCta note="No card needed. £15/month after the trial, cancel any time." />
         </div>
       </section>
 
@@ -242,14 +266,7 @@ export default function AboutPage() {
         </div>
 
         <div className="mt-12 text-center">
-          <Link
-            href="/register"
-            className="inline-block rounded-lg px-5 py-3 text-base font-medium text-white"
-            style={{ backgroundColor: '#0057B8' }}
-          >
-            Start your 7-day free trial
-          </Link>
-          <p className="text-sm mt-3 text-gray-600">No card needed. Cancel any time.</p>
+          <TrialCta note="No card needed. Cancel any time." />
         </div>
       </div>
     </div>

@@ -29,6 +29,12 @@ function ComingSoonCopy() {
         Track variations. Get client sign-offs.
       </p>
       <p className="text-sm text-gray-400 leading-relaxed max-w-sm mx-auto">{description}</p>
+      <Link
+        href="/about"
+        className="mx-auto flex min-h-11 w-fit items-center rounded-lg border border-blue-300/50 px-5 text-sm font-medium text-blue-300 transition-colors hover:border-white hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      >
+        How it works
+      </Link>
     </div>
   )
 }
